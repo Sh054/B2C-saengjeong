@@ -86,6 +86,18 @@ ul{list-style:none}
 .search{display:flex;gap:6px;margin:12px 0 0}
 .search input{flex:1}
 .tree .chips button{display:block;width:auto;padding:5px 11px;border-radius:4px}
+.row.pic{grid-template-columns:minmax(0,1fr) auto 64px}
+.row.pic .meta{grid-column:1/3}
+.row img{grid-column:3;grid-row:1/3;width:64px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:var(--wash)}
+.photos{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 0 10px}
+.photos a{flex:0 0 86%;scroll-snap-align:start;display:block}
+.photos a:only-child{flex-basis:100%}
+.photos img{display:block;width:100%;height:min(420px,96vw);object-fit:contain;background:var(--wash);border:1px solid var(--line);border-radius:4px;font-size:14px;color:var(--soft)}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
+.picks div{position:relative}
+.picks img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:var(--wash)}
+.picks button{position:absolute;right:0;top:0;min-width:44px;min-height:34px;text-align:center;font-size:13px;color:#fff;background:rgba(40,44,52,.82);border-radius:0 4px 0 4px}
+.hint{font-size:14px;color:var(--soft);margin-top:6px}
 .empty{padding:44px 10px;text-align:center;color:var(--soft)}
 .empty .btn{margin-top:12px}
 
@@ -248,6 +260,31 @@ function mainOf(sub){ return CATS['미용'].indexOf(sub)>=0?'미용':'생활'; }
 function seoulDay(t){ return new Date(t+9*3600e3).toISOString().slice(0,10); }
 function isNew(p){ return String(p['작성일']).slice(0,10)>=seoulDay(Date.now()-2*864e5); }
 function stars(p){ var n=parseInt(p['추천지수'],10); return n>=1&&n<=5?'★'.repeat(n)+'☆'.repeat(5-n):''; }
+function pics(p){ return String(p['사진']||'').split(/\s+/).filter(function(u){ return /^(https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view|data:image\/jpeg;base64,.+)$/.test(u); }); }
+function picTag(u,w,alt){
+  if(u.slice(0,5)==='data:') return '<img src="'+esc(u)+'" alt="'+alt+'">';
+  var id=u.split('/')[5];
+  return '<img loading="lazy" referrerpolicy="no-referrer" data-pic="'+id+'" data-w="'+w+'" src="https://drive.google.com/thumbnail?id='+id+'&amp;sz=w'+w+'" alt="'+alt+'">';
+}
+// 막 올린 사진은 드라이브가 준비하는 데 몇 초 걸릴 수 있어 다시 불러옵니다.
+document.addEventListener('error',function(e){
+  var i=e.target; if(!i.dataset||!i.dataset.pic) return;
+  var n=+(i.dataset.n||0)+1; if(n>4) return; i.dataset.n=n;
+  setTimeout(function(){ i.src=n%2?'https://lh3.googleusercontent.com/d/'+i.dataset.pic+'=w'+i.dataset.w:'https://drive.google.com/thumbnail?id='+i.dataset.pic+'&sz=w'+i.dataset.w+'&t='+Date.now(); },n===1?0:2500);
+},true);
+function shrink(file){
+  return new Promise(function(ok,no){
+    var u=URL.createObjectURL(file), i=new Image();
+    i.onerror=function(){ URL.revokeObjectURL(u); no(new Error('이 사진은 열 수 없어요. JPG나 PNG로 올려주세요.')); };
+    i.onload=function(){
+      var k=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(i.naturalWidth*k)); c.height=Math.max(1,Math.round(i.naturalHeight*k));
+      var x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(i,0,0,c.width,c.height);
+      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg',.82));
+    };
+    i.src=u;
+  });
+}
 function getPw(){ try{ return sessionStorage.getItem('pw')||''; }catch(e){ return ''; } }
 function getNick(){ try{ return localStorage.getItem('nick')||''; }catch(e){ return ''; } }
 function setNick(v){ try{ localStorage.setItem('nick',v); }catch(e){} }
@@ -268,6 +305,7 @@ function call(name,args){
     .then(function(r){ if(!r.ok) throw new Error(r.error); return r.data; });
   // 미리보기: 메모리에만 저장
   if(name==='getPosts') return Promise.resolve({posts:DEMO.slice(),url:''});
+  if(name==='uploadPhoto') return Promise.resolve('data:image/jpeg;base64,'+args[1]);
   if(name==='savePost'){
     var p=Object.assign({},args[1]), i=DEMO.findIndex(function(x){return x.ID===p.ID;});
     if(i>=0) DEMO[i]=Object.assign({},DEMO[i],p);
@@ -335,9 +373,9 @@ function sideView(){
 
 function rows(list){
   return '<ul>'+list.map(function(p){
-    var s=stars(p), m=[p['작성자'],p['업체명'],p['가격']].filter(Boolean).map(esc);
+    var ph=pics(p)[0], s=stars(p), m=[p['작성자'],p['업체명'],p['가격']].filter(Boolean).map(esc);
     m.push(s?'<span class="score" aria-label="추천지수 5점 중 '+parseInt(p['추천지수'],10)+'점">'+s+'</span>':'추천지수 미정');
-    return '<li><button class="row" data-go="p/'+esc(p.ID)+'"><strong><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(isNew(p)?'<span class="new">N</span>':'')+'</strong><span class="date">'+esc(String(p['작성일']).slice(5,10).replace('-','.'))+'</span><span class="meta">'+m.join(' · ')+'</span></button></li>';
+    return '<li><button class="row'+(ph?' pic':'')+'" data-go="p/'+esc(p.ID)+'"><strong><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(isNew(p)?'<span class="new">N</span>':'')+'</strong><span class="date">'+esc(String(p['작성일']).slice(5,10).replace('-','.'))+'</span><span class="meta">'+m.join(' · ')+'</span>'+(ph?picTag(ph,200,''):'')+'</button></li>';
   }).join('')+'</ul>';
 }
 function searchBox(v){ return '<form class="search" id="search"><input type="search" aria-label="글 검색" placeholder="병원, 시술, 닉네임 검색" value="'+esc(v||'')+'"><button class="btn">검색</button></form>'; }
@@ -399,6 +437,8 @@ function postView(p){
     '<h1><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+'</h1>'+
     '<p class="meta">'+(p['작성자']?'<button class="by" data-go="a/'+enc(p['작성자'])+'">'+esc(p['작성자'])+'</button> · ':'')+esc(p['작성일'])+(p['수정일']?' (수정 '+esc(p['수정일'])+')':'')+'</p>';
   var t=tagsOf(p); if(t.length) h+='<div class="chips">'+t.map(tagBtn).join('')+'</div>';
+  var ph=pics(p);
+  if(ph.length) h+='<div class="photos">'+ph.map(function(u,i){ return '<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+picTag(u,1200,'사진 '+(i+1))+'</a>'; }).join('')+'</div>';
   h+='<dl>';
   FIELDS[p['대분류']].forEach(function(f){
     var v=p[f[0]]; if(!v) return;
@@ -433,6 +473,7 @@ $('askForm').onsubmit=function(e){
 /* ===== 글쓰기 ===== */
 function writeView(post){
   var draft=post?null:getDraft(), d=Object.assign({'분류':'피부시술'},post||draft||{});
+  var shots=post?pics(post):[], busy=false; // 드라이브 링크 또는 아직 안 올린 data: 사진
   function field(f,sub){
     var id='f_'+f[0], v=esc(d[f[0]]||''), ph=esc(f[3]);
     return '<label for="'+id+'">'+esc(label(sub,f))+'</label>'+(f[2]==='text'
@@ -440,6 +481,9 @@ function writeView(post){
       :'<textarea id="'+id+'" data-f="'+f[0]+'" rows="'+(f[2]==='big'?8:3)+'" placeholder="'+ph+'">'+v+'</textarea>');
   }
   function keep(){ document.querySelectorAll('#write [data-f]').forEach(function(el){ d[el.dataset.f]=el.value; }); }
+  function showShots(){
+    $('picks').innerHTML=shots.map(function(u,i){ return '<div>'+picTag(u,300,'사진 '+(i+1))+'<button type="button" data-x="'+i+'" aria-label="사진 '+(i+1)+' 빼기">빼기</button></div>'; }).join('');
+  }
   function draw(){
     var sub=d['분류'], m=mainOf(sub), pw=$('pw')?$('pw').value:getPw(), nick=$('nick')?$('nick').value:getNick();
     $('main').innerHTML='<form id="write"><div class="bar"><h2>'+(post?'글 수정':'글쓰기')+'</h2></div>'+
@@ -449,9 +493,20 @@ function writeView(post){
       (post?'':'<label for="nick">닉네임</label><input id="nick" maxlength="20" autocomplete="nickname" placeholder="글에 표시될 이름" value="'+esc(nick)+'">')+
       field(['제목','제목','text','한눈에 알아볼 제목'],sub)+field(['해시태그','해시태그','text','#피부과 #포텐자'],sub)+
       FIELDS[m].map(function(f){return field(f,sub);}).join('')+
+      '<label for="photo">사진 (최대 5장)</label><input id="photo" type="file" accept="image/*" multiple><div class="picks" id="picks"></div><p class="hint">링크를 아는 사람은 누구나 볼 수 있으니 얼굴은 가리고 올려주세요. 사진은 임시저장되지 않아요.</p>'+
       '<div class="two"><div><label for="score">추천지수</label><select id="score" data-f="추천지수"><option value="">미정</option>'+[5,4,3,2,1].map(function(n){return '<option value="'+n+'"'+(parseInt(d['추천지수'],10)===n?' selected':'')+'>'+'★'.repeat(n)+' '+n+'점</option>';}).join('')+'</select></div><div>'+field(['추천메모','추천 메모','text','2주 경과 후 수정예정'],sub)+'</div></div>'+
       '<div class="pw"><label for="pw">글쓰기 비밀번호</label><input id="pw" type="password" autocomplete="current-password" value="'+esc(pw)+'"></div>'+
       '<p class="err" id="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-go="'+(post?'p/'+esc(post.ID):'')+'">취소</button><span class="end"><button class="btn go" id="save">'+(post?'수정 저장':'올리기')+'</button></span></div></form>';
+    showShots();
+    $('picks').onclick=function(e){ var x=e.target.getAttribute('data-x'); if(x!==null&&!busy){ shots.splice(+x,1); showShots(); } };
+    $('photo').onchange=function(){
+      var input=this, files=[].slice.call(input.files), room=5-shots.length;
+      if(files.length>room) toast('사진은 5장까지 올릴 수 있어요.');
+      busy=true; $('save').disabled=true;
+      files.slice(0,room).reduce(function(w,f){ return w.then(function(){ return shrink(f); }).then(function(d){ shots.push(d); }); },Promise.resolve())
+        .catch(function(x){ $('err').textContent=errText(x); })
+        .then(function(){ busy=false; input.value=''; if($('picks')) showShots(); if($('save')) $('save').disabled=false; });
+    };
     $('cat').onchange=function(){ keep(); draw(); $('cat').focus(); };
     if($('fill')) $('fill').onclick=function(){
       keep(); var got=parseMemo($('memo').value,d['분류']);
@@ -468,9 +523,14 @@ function writeView(post){
       var pw=$('pw').value, m=mainOf(d['분류']), b=$('save');
       var out={ID:post?post.ID:'','대분류':m,'작성자':who};
       ['분류','제목','해시태그','추천지수','추천메모'].concat(FIELDS[m].map(function(f){return f[0];})).forEach(function(k){ out[k]=d[k]||''; });
-      b.disabled=true; b.textContent='저장 중…'; $('err').textContent='';
-      call('savePost',[pw,out]).then(function(id){ setPw(pw); if(!post){ setDraft(null); setNick(who); } return load().then(function(){ go('p/'+id); toast('저장했어요.'); }); })
-        .catch(function(x){ $('err').textContent=errText(x); b.disabled=false; b.textContent=post?'수정 저장':'올리기'; });
+      b.disabled=true; b.textContent='저장 중…'; $('err').textContent=''; busy=true;
+      var todo=shots.filter(function(u){ return u.slice(0,5)==='data:'; }).length, done=0;
+      // 한 장씩 올리고, 중간에 실패하면 이미 올린 사진은 다시 올리지 않습니다.
+      (LIVE?shots.slice():[]).reduce(function(w,u,i){
+        if(u.slice(0,5)!=='data:') return w;
+        return w.then(function(){ b.textContent='사진 '+(++done)+'/'+todo+' 올리는 중…'; return call('uploadPhoto',[pw,u.split(',')[1]]); }).then(function(link){ shots[i]=link; });
+      },Promise.resolve()).then(function(){ b.textContent='저장 중…'; out['사진']=shots.join('\n'); return call('savePost',[pw,out]); }).then(function(id){ setPw(pw); if(!post){ setDraft(null); setNick(who); } return load().then(function(){ go('p/'+id); toast('저장했어요.'); }); })
+        .catch(function(x){ busy=false; $('err').textContent=errText(x); b.disabled=false; b.textContent=post?'수정 저장':'올리기'; });
     };
   }
   draw();
