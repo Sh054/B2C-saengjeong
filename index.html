@@ -26,7 +26,7 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
 h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
 ul{list-style:none}
 .px{font-family:var(--pixel);font-size:12px;line-height:1.6}
-
+ 
 /* 다이어리 틀 */
 .wrap{max-width:1040px;margin:0 auto;padding:28px 84px 40px 20px}
 .book{position:relative;background:var(--cover);border:1px solid var(--stitch);border-radius:12px;padding:14px}
@@ -46,7 +46,7 @@ ul{list-style:none}
 .tabs button[aria-current=page]{background:#fff;color:var(--ink);border-color:var(--stitch)}
 .tabs .big{display:none}
 .tabs .w{background:var(--pink);border-color:#9b1c50}
-
+ 
 /* 왼쪽 페이지 */
 .face{border:1px solid var(--line);background:var(--pink-wash);display:block;width:100%;image-rendering:pixelated}
 .intro{padding:10px 0 12px;border-bottom:1px dashed var(--line);font-size:14px;line-height:1.55}
@@ -58,7 +58,7 @@ ul{list-style:none}
 .tree span{color:var(--soft);font-variant-numeric:tabular-nums}
 .side-btn{font-family:var(--pixel);font-size:12px;width:100%;margin-top:12px;padding:8px;border:1px solid var(--line);background:var(--wash);text-align:center;border-radius:4px}
 .side-btn:hover{border-color:var(--pink);color:var(--pink)}
-
+ 
 /* 본문 */
 .bar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:7px;border-bottom:2px solid var(--blue);margin-bottom:4px}
 .bar h2{font:400 14px/1.5 var(--pixel);color:var(--blue)}
@@ -127,9 +127,18 @@ ul{list-style:none}
 .notice dt button{color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:2px 0}
 .dots{padding-left:18px;margin-bottom:12px;list-style:disc}
 .dots li{margin:6px 0}
+.cn{color:var(--pink);font-weight:600;font-size:14px}
+.cmts{margin-top:30px}
+.cmts li{padding:11px 0;border-bottom:1px solid #edf1f3}
+.cmts li p{white-space:pre-wrap;margin-top:2px}
+.ch{display:flex;align-items:center;gap:8px}
+.ch b{color:var(--blue);font-weight:600}
+.ch button{margin-left:auto;font-size:14px;color:var(--soft);padding:6px 0 6px 14px}
+.ch button:hover{color:var(--pink)}
+.none{padding:14px 0 4px}
 .empty{padding:44px 10px;text-align:center;color:var(--soft)}
 .empty .btn{margin-top:12px}
-
+ 
 .btn{font-family:var(--pixel);font-size:12px;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--wash);white-space:nowrap}
 .btn:hover{border-color:var(--soft)}
 .btn.go{background:var(--pink);border-color:#9b1c50;color:#fff}
@@ -137,7 +146,7 @@ ul{list-style:none}
 .btn:disabled{opacity:.6;cursor:default}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
 .acts .end{margin-left:auto;display:flex;gap:6px}
-
+ 
 .post h1{font-size:20px;line-height:1.45;font-weight:700;padding-top:14px;text-wrap:pretty}
 .post .meta{padding:4px 0 10px;border-bottom:1px dashed var(--line)}
 .by{color:var(--blue);text-decoration:underline;text-underline-offset:3px;padding:6px 0}
@@ -148,7 +157,7 @@ ul{list-style:none}
 .post dd a{color:var(--blue)}
 .score{color:var(--pink);letter-spacing:1px}
 .tbd{display:inline-block;font-size:13px;color:#7a4a00;background:#fff3d1;padding:0 7px;border-radius:3px}
-
+ 
 form label,form .lab{display:block;font:12px/1.6 var(--pixel);color:var(--blue);margin:14px 0 4px}
 input,select,textarea{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:#fff}
 textarea{resize:vertical;line-height:1.6;min-height:84px;display:block}
@@ -164,7 +173,7 @@ details .btn{margin-top:8px;background:#fff}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:4px;font-size:14px;z-index:9;max-width:90vw}
 dialog{border:1px solid var(--stitch);border-radius:8px;padding:18px;width:min(340px,92vw);color:var(--ink)}
 dialog::backdrop{background:rgba(35,60,72,.45)}
-
+ 
 @media(max-width:800px){
   .wrap{padding:10px 8px 24px}
   .book{padding:10px}
@@ -217,18 +226,18 @@ dialog::backdrop{background:rgba(35,60,72,.45)}
 </div>
 <dialog id="ask">
   <form method="dialog" id="askForm">
-    <p>이 글을 삭제할까요? 사이트에서는 사라지고, 시트에는 '삭제' 표시로 남아요.</p>
+    <p id="askText"></p>
     <label for="askPw">글쓰기 비밀번호</label>
     <input id="askPw" type="password" autocomplete="current-password">
     <p class="err" id="askErr" role="alert"></p>
     <div class="acts"><button type="button" class="btn" id="askNo">취소</button><button class="btn go" id="askYes">삭제하기</button></div>
   </form>
 </dialog>
-
+ 
 <script>
 /* ===== 여기에 Apps Script 웹 앱 URL(https://script.google.com/macros/s/…/exec)을 따옴표 안에 넣으세요. ===== */
 var API_URL = 'https://script.google.com/macros/s/AKfycbxfiN8WtuFBtJnUubhLHpYBHa9l0ok_-yN0gfsQJpUDZOh6sSO8P5-qaXD-T--AROQV0g/exec';
-
+ 
 /* ===== 카테고리와 입력칸. 카테고리를 바꾸면 Code.gs의 CATEGORIES도 같이 바꾸세요. ===== */
 var CATS = {
   '미용': ['피부시술','얼굴시술','마사지','경락'],
@@ -291,6 +300,7 @@ var NOTICE = {
     '사진은 링크를 아는 사람이면 누구나 볼 수 있어요. 얼굴이나 이름, 연락처는 가리고 올려주세요.',
     '협찬이나 할인을 받고 쓴 글이면 꼭 적어주세요.',
     '시술 후기는 개인 경험이라 사람마다 다를 수 있어요. 받기 전에 병원에서 꼭 상담하세요.',
+    '궁금한 점이나 써본 이야기는 글 아래 댓글로 남겨주세요.',
     '비밀번호가 같아서 다른 사람 글도 수정되니, 내 글만 고쳐주세요.'
   ]
 };
@@ -317,12 +327,14 @@ var DEMO = [{
   '제목':'(예시 글) 꿀템 글은 이렇게 보여요','해시태그':'#예시','업체명':'구매한 곳',
   '내용':'미리보기용 예시라서 실제 시트에는 들어가지 않아요.','가격':'0원','추천지수':'4','추천메모':''
 }];
-
+ 
+var DEMO_COMMENTS = [];
+ 
 /* ===== 도구 ===== */
 var GAS = typeof google !== 'undefined' && google.script && google.script.run;
 var LIVE = GAS || API_URL;
 var regionPick = '', tagPicks = {}, oldServer = false;
-var posts = [], siteUrl = '', route = '', loaded = false, writeTo = 'w';
+var comments = [], posts = [], siteUrl = '', route = '', loaded = false, writeTo = 'w';
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';}); }
 function enc(s){ return encodeURIComponent(s); }
@@ -352,6 +364,7 @@ function knownTags(sub,skipId){
   var c={}; posts.forEach(function(p){ if(p.ID!==skipId) tagsOf(p).forEach(function(t){ c[t]=(c[t]||0)+1+(p['분류']===sub?1000:0); }); });
   return Object.keys(c).sort(function(a,b){return c[b]-c[a];});
 }
+function commentsOf(p){ return comments.filter(function(c){return c['글ID']===p.ID;}); }
 function isGem(p){ return p['구분']===GEM; }
 function usual(m){ return m==='생활'?'정보':'후기'; }
 function label(sub,f,gem){
@@ -394,7 +407,7 @@ function setPw(v){ try{ sessionStorage.setItem('pw',v); }catch(e){} }
 function getDraft(){ try{ return JSON.parse(localStorage.getItem('draft')||'null'); }catch(e){ return null; } }
 function setDraft(d){ try{ d?localStorage.setItem('draft',JSON.stringify(d)):localStorage.removeItem('draft'); }catch(e){} }
 function toast(m){ var t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.textContent=m; document.body.appendChild(t); setTimeout(function(){t.remove();},2600); }
-
+ 
 function call(name,args){
   if(GAS) return new Promise(function(ok,no){
     var r=google.script.run.withSuccessHandler(ok).withFailureHandler(no);
@@ -406,7 +419,9 @@ function call(name,args){
     .catch(function(){ throw new Error('구글시트에 연결하지 못했어요. 인터넷 연결이나 웹 앱 주소, 배포 설정을 확인해주세요.'); })
     .then(function(r){ if(!r.ok) throw new Error(r.error); return r.data; });
   // 미리보기: 메모리에만 저장
-  if(name==='getPosts') return Promise.resolve({posts:DEMO.slice(),url:''});
+  if(name==='getPosts') return Promise.resolve({posts:DEMO.slice(),comments:DEMO_COMMENTS.slice(),url:''});
+  if(name==='addComment'){ DEMO_COMMENTS.push({ID:'c'+Date.now(),'글ID':args[1],'작성자':args[2],'내용':args[3],'작성일':new Date(Date.now()+9*3600e3).toISOString().slice(0,16).replace('T',' ')}); return Promise.resolve(''); }
+  if(name==='deleteComment'){ DEMO_COMMENTS=DEMO_COMMENTS.filter(function(x){return x.ID!==args[1];}); return Promise.resolve(true); }
   if(name==='uploadPhoto') return Promise.resolve('data:image/jpeg;base64,'+args[1]);
   if(name==='savePost'){
     var p=Object.assign({},args[1]), i=DEMO.findIndex(function(x){return x.ID===p.ID;});
@@ -417,9 +432,9 @@ function call(name,args){
   DEMO=DEMO.filter(function(x){return x.ID!==args[1];});
   return Promise.resolve(true);
 }
-function load(){ return call('getPosts').then(function(r){ posts=r.posts; oldServer=LIVE&&!(r.version>=2); siteUrl=GAS?r.url:location.href.split('#')[0]; loaded=true; }); }
+function load(){ return call('getPosts').then(function(r){ posts=r.posts; comments=r.comments||[]; oldServer=LIVE&&!(r.version>=3); siteUrl=GAS?r.url:location.href.split('#')[0]; loaded=true; }); }
 function errText(e){ return String(e&&e.message||e).replace(/^(Exception|Error):\s*/,''); }
-
+ 
 /* ===== 이동 ===== */
 function go(r){
   if(!GAS&&API_URL&&location.hash.slice(1)!==r){ location.hash=r; return; }
@@ -432,7 +447,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('keydown',function(e){
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('g[data-go]')){ e.preventDefault(); go(e.target.getAttribute('data-go')); }
 });
-
+ 
 /* ===== 화면 ===== */
 function render(){
   if(!loaded) return;
@@ -445,7 +460,7 @@ function render(){
   writeTo='w'+(sub||CATS[main]||gem?'//'+enc(sub||(CATS[main]||[''])[0])+(gem?'/'+enc(GEM):''):'');
   var today=seoulDay(Date.now());
   $('book').classList.toggle('home',!route);
-  $('demo').innerHTML=oldServer?'<div class="demo">Apps Script가 예전 버전이에요. 새 Code.gs를 넣고 새 버전으로 배포해야 지역과 보석함이 저장돼요.</div>':LIVE?'':'<div class="demo">미리보기예요. 글을 써볼 수 있지만 저장되지는 않아요.</div>';
+  $('demo').innerHTML=oldServer?'<div class="demo">Apps Script가 예전 버전이에요. 새 Code.gs를 넣고 새 버전으로 배포해야 댓글을 쓸 수 있어요.</div>':LIVE?'':'<div class="demo">미리보기예요. 글을 써볼 수 있지만 저장되지는 않아요.</div>';
   $('count').innerHTML='오늘 올린 글 <b>'+posts.filter(function(p){return String(p['작성일']).slice(0,10)===today;}).length+'</b> | 전체 '+posts.length;
   var tab=function(to,name,on,cls){ return '<button data-go="'+to+'"'+(on?' aria-current="page"':'')+' class="'+cls+'">'+name+'</button>'; }, th=tab('','홈',!route,'');
   Object.keys(CATS).forEach(function(m){
@@ -465,7 +480,7 @@ function render(){
   else homeView();
 }
 function missing(){ $('main').innerHTML='<p class="empty">없어졌거나 주소가 잘못된 글이에요.<br><button class="btn" data-go="">홈으로</button></p>'; }
-
+ 
 function topTags(){
   var c={}; posts.forEach(function(p){ tagsOf(p).forEach(function(t){ c[t]=(c[t]||0)+1; }); });
   return Object.keys(c).sort(function(a,b){return c[b]-c[a];}).slice(0,8);
@@ -478,18 +493,18 @@ function sideView(){
   $('side').innerHTML=h+'<button class="side-btn" id="rand">아무 글이나 보기</button>';
   $('rand').onclick=function(){ if(posts.length) go('p/'+posts[Math.floor(Math.random()*posts.length)].ID); };
 }
-
+ 
 function rows(list){
   return '<ul>'+list.map(function(p){
-    var ph=pics(p)[0], s=stars(p), m=[p['작성자'],p['업체명'],[p['지역'],p['인근역']].filter(Boolean).join(' '),p['가격']].filter(Boolean).map(esc);
+    var cn=commentsOf(p).length, ph=pics(p)[0], s=stars(p), m=[p['작성자'],p['업체명'],[p['지역'],p['인근역']].filter(Boolean).join(' '),p['가격']].filter(Boolean).map(esc);
     if(!isGem(p)) m.push(s?'<span class="score" aria-label="추천지수 5점 중 '+parseInt(p['추천지수'],10)+'점">'+s+'</span>':'추천지수 미정');
-    return '<li><button class="row'+(ph?' pic':'')+'" data-go="p/'+esc(p.ID)+'"><strong><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(isGem(p)?'<span class="gem">보석함</span>':'')+(isNew(p)?'<span class="new">N</span>':'')+'</strong><span class="date">'+esc(String(p['작성일']).slice(5,10).replace('-','.'))+'</span><span class="meta">'+m.join(' · ')+'</span>'+(ph?picTag(ph,200,''):'')+'</button></li>';
+    return '<li><button class="row'+(ph?' pic':'')+'" data-go="p/'+esc(p.ID)+'"><strong><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(cn?' <span class="cn" aria-label="댓글 '+cn+'개">['+cn+']</span>':'')+(isGem(p)?'<span class="gem">보석함</span>':'')+(isNew(p)?'<span class="new">N</span>':'')+'</strong><span class="date">'+esc(String(p['작성일']).slice(5,10).replace('-','.'))+'</span><span class="meta">'+m.join(' · ')+'</span>'+(ph?picTag(ph,200,''):'')+'</button></li>';
   }).join('')+'</ul>';
 }
 function searchBox(v){ return '<form class="search" id="search"><input type="search" aria-label="글 검색" placeholder="병원, 지역, 역 이름 검색" value="'+esc(v||'')+'"><button class="btn">검색</button></form>'; }
 function bindSearch(){ $('search').onsubmit=function(e){ e.preventDefault(); var v=this.querySelector('input').value.trim(); if(v) go('s/'+enc(v)); }; }
 function empty(m){ return '<div class="empty">'+m+'<br><button class="btn go" data-go="'+writeTo+'">글쓰기</button></div>'; }
-
+ 
 function room(){
   var tag=function(x,y,t,w){ w=w||56; return '<g class="tag"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="26" fill="#fff" stroke="#33363d"/><text x="'+(x+w/2)+'" y="'+(y+19)+'" text-anchor="middle">'+t+'</text></g>'; };
   var r=function(x,y,w,h,c){ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>'; };
@@ -604,13 +619,39 @@ function postView(p){
   var s=stars(p);
   if(isGem(p)) h+=(p['추천메모']?'<div><dt>메모</dt><dd>'+esc(p['추천메모'])+'</dd></div>':'')+'</dl><button class="btn go wide" data-go="w/'+esc(p.ID)+'/'+enc('후기')+'">'+(p['대분류']==='미용'?'다녀왔어요! 후기로 바꾸기':'해봤어요! 정보 글로 바꾸기')+'</button>';
   else h+='<div><dt>추천지수</dt><dd>'+(s?'<span class="score">'+s+'</span> '+parseInt(p['추천지수'],10)+'/5':'<span class="tbd">미정</span>')+(p['추천메모']?' '+esc(p['추천메모']):'')+'</dd></div></dl>';
-  h+='<div class="acts"><button class="btn" id="share">퍼가기(링크 복사)</button><span class="end"><button class="btn" data-go="w/'+esc(p.ID)+'">수정</button><button class="btn" id="del">삭제</button></span></div></article>';
-  $('main').innerHTML=h;
+  h+='<div class="acts"><button class="btn" id="share">퍼가기(링크 복사)</button><span class="end"><button class="btn" data-go="w/'+esc(p.ID)+'">수정</button><button class="btn" id="del">삭제</button></span></div></article>'+commentHtml(p);
+  $('main').innerHTML=h; bindComments(p);
   $('share').onclick=function(){
     if(!LIVE) return toast('배포한 사이트에서 쓸 수 있어요.');
     copy(siteUrl+'#p/'+p.ID);
   };
-  $('del').onclick=function(){ $('askErr').textContent=''; $('askPw').value=getPw(); $('ask').dataset.id=p.ID; $('ask').showModal(); };
+  $('del').onclick=function(){ askDelete('deletePost',p.ID,"이 글을 삭제할까요? 사이트에서는 사라지고, 시트에는 '삭제' 표시로 남아요."); };
+}
+function askDelete(action,id,text){
+  $('askText').textContent=text; $('askErr').textContent=''; $('askPw').value=getPw();
+  $('ask').dataset.action=action; $('ask').dataset.id=id; $('ask').showModal();
+}
+function commentHtml(p){
+  var list=commentsOf(p);
+  return '<section class="cmts"><div class="bar"><h2>댓글 '+list.length+'</h2></div>'+
+    (list.length?'<ul>'+list.map(function(c){ return '<li><div class="ch"><b>'+esc(c['작성자'])+'</b><span class="meta">'+esc(String(c['작성일']).slice(5).replace('-','.'))+'</span><button type="button" data-c="'+esc(c.ID)+'" aria-label="'+esc(c['작성자'])+'님 댓글 삭제">삭제</button></div><p>'+esc(c['내용'])+'</p></li>'; }).join('')+'</ul>':'<p class="meta none">첫 댓글을 남겨보세요.</p>')+
+    '<form id="cform"><label for="ctext">댓글 쓰기</label><textarea id="ctext" rows="3" maxlength="1000"></textarea>'+
+    '<div class="two"><div><label for="cnick">닉네임</label><input id="cnick" maxlength="20" autocomplete="nickname" value="'+esc(getNick())+'"></div><div><label for="cpw">비밀번호</label><input id="cpw" type="password" autocomplete="current-password" value="'+esc(getPw())+'"></div></div>'+
+    '<p class="err" id="cerr" role="alert"></p><button class="btn go wide" id="csave">댓글 올리기</button></form></section>';
+}
+function bindComments(p){
+  document.querySelectorAll('.cmts [data-c]').forEach(function(b){ b.onclick=function(){ askDelete('deleteComment',b.getAttribute('data-c'),'이 댓글을 삭제할까요?'); }; });
+  $('cform').onsubmit=function(e){
+    e.preventDefault();
+    var text=$('ctext').value.trim(), nick=$('cnick').value.trim(), pw=$('cpw').value, b=$('csave'), here=route;
+    if(!text){ $('cerr').textContent='댓글 내용을 적어주세요.'; $('ctext').focus(); return; }
+    if(!nick){ $('cerr').textContent='닉네임을 적어주세요.'; $('cnick').focus(); return; }
+    b.disabled=true; b.textContent='올리는 중…'; $('cerr').textContent='';
+    call('addComment',[pw,p.ID,nick,text]).then(function(){
+      setPw(pw); setNick(nick); if($('ctext')) $('ctext').value='';
+      return load().then(function(){ if(route===here) render(); toast('댓글을 올렸어요.'); });
+    }).catch(function(x){ if(!b.isConnected) return; $('cerr').textContent=errText(x); b.disabled=false; b.textContent='댓글 올리기'; });
+  };
 }
 function copy(text){
   var old=function(){
@@ -623,10 +664,10 @@ function copy(text){
 $('askNo').onclick=function(){ $('ask').close(); };
 $('askForm').onsubmit=function(e){
   e.preventDefault(); var pw=$('askPw').value, b=$('askYes'); b.disabled=true;
-  call('deletePost',[pw,$('ask').dataset.id]).then(function(){ setPw(pw); return load(); }).then(function(){ $('ask').close(); go(''); toast('삭제했어요.'); })
+  call($('ask').dataset.action,[pw,$('ask').dataset.id]).then(function(){ setPw(pw); return load(); }).then(function(){ $('ask').close(); if($('ask').dataset.action==='deletePost') go(''); else render(); toast('삭제했어요.'); })
     .catch(function(x){ $('askErr').textContent=errText(x); }).then(function(){ b.disabled=false; });
 };
-
+ 
 /* ===== 글쓰기 ===== */
 function writeView(post,from,gem,convert){
   var draft=post?null:getDraft(), d=Object.assign({'분류':'피부시술'},post||draft||{});
@@ -764,7 +805,7 @@ function parseMemo(text,sub){
   }
   return out;
 }
-
+ 
 /* ===== 시작 ===== */
 function start(){
   load().then(render).catch(function(e){
@@ -777,3 +818,4 @@ else { if(API_URL) route=location.hash.slice(1); start(); }
 </script>
 </body>
 </html>
+ 
