@@ -109,6 +109,13 @@ ul{list-style:none}
 #region{margin:2px 0 6px}
 .wide{width:100%;margin-top:14px;text-align:center}
 .hint{font-size:14px;color:var(--soft);margin-top:6px}
+.tagbar{padding:2px 0 8px}
+.picked:empty,#sugs:empty{display:none}
+.picked{padding:0 0 8px}
+.picked button{font-weight:600}
+#sugs{padding:8px 0 0}
+#sugs .fresh{border-style:dashed}
+.ask{flex-basis:100%;margin:0;color:#7a4a00}
 .empty{padding:44px 10px;text-align:center;color:var(--soft)}
 .empty .btn{margin-top:12px}
 
@@ -273,13 +280,37 @@ var DEMO = [{
 /* ===== 도구 ===== */
 var GAS = typeof google !== 'undefined' && google.script && google.script.run;
 var LIVE = GAS || API_URL;
-var regionPick = '', oldServer = false;
+var regionPick = '', tagPicks = {}, oldServer = false;
 var posts = [], siteUrl = '', route = '', loaded = false, writeTo = 'w';
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';}); }
 function enc(s){ return encodeURIComponent(s); }
 function dec(s){ try{ return decodeURIComponent(s); }catch(e){ return s; } }
-function tagsOf(p){ return String(p['해시태그']||'').split(/[\s,#]+/).filter(Boolean); }
+function tagsOf(p){ return String(p['해시태그']||'').normalize('NFC').split(/[\s,#]+/).filter(function(t,i,a){ return t&&a.indexOf(t)===i; }); }
+// 한글을 자모로 풀어 비교합니다. 입력 중인 글자도 찾고, 한두 획 다른 오타도 잡기 위해서입니다.
+function jamo(t){
+  return t.toLowerCase().normalize('NFC').split('').map(function(ch){
+    var c=ch.charCodeAt(0)-44032; if(c<0||c>11171) return ch;
+    var e=['','ㄱ','ㄲ','ㄱㅅ','ㄴ','ㄴㅈ','ㄴㅎ','ㄷ','ㄹ','ㄹㄱ','ㄹㅁ','ㄹㅂ','ㄹㅅ','ㄹㅌ','ㄹㅍ','ㄹㅎ','ㅁ','ㅂ','ㅂㅅ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+    return 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor(c/588)]+'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'[Math.floor(c%588/28)]+e[c%28];
+  }).join('');
+}
+function distance(a,b){
+  var prev=[], i, j; for(j=0;j<=b.length;j++) prev[j]=j;
+  for(i=1;i<=a.length;i++){ var cur=[i]; for(j=1;j<=b.length;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; }
+  return prev[b.length];
+}
+function similar(t,known){
+  var a=jamo(t), digits=t.replace(/\D/g,'');
+  return known.map(function(k){ return [k,distance(a,jamo(k)),Math.max(a.length,jamo(k).length)]; })
+    .filter(function(x){ return x[0].replace(/\D/g,'')===digits&&x[2]>3&&x[1]<=(x[2]<7?1:2); })
+    .sort(function(x,y){return x[1]-y[1];}).slice(0,3).map(function(x){return x[0];});
+}
+// 써둔 태그 목록: 같은 카테고리에서 쓴 것, 많이 쓴 것 순서
+function knownTags(sub,skipId){
+  var c={}; posts.forEach(function(p){ if(p.ID!==skipId) tagsOf(p).forEach(function(t){ c[t]=(c[t]||0)+1+(p['분류']===sub?1000:0); }); });
+  return Object.keys(c).sort(function(a,b){return c[b]-c[a];});
+}
 function isGem(p){ return p['구분']===GEM; }
 function usual(m){ return m==='생활'?'정보':'후기'; }
 function label(sub,f,gem){
@@ -387,7 +418,7 @@ function render(){
   else if(kind==='p') post?postView(post):missing();
   else if(kind==='w') writeView(post||null,sub,gem,!!post&&parts[2]==='후기');
   else if(kind==='s') resultView('검색: '+parts[1],posts.filter(function(p){return Object.keys(p).some(function(k){return k!=='ID'&&String(p[k]).toLowerCase().indexOf(parts[1].toLowerCase())>=0;});}),parts[1]);
-  else if(kind==='t') resultView('#'+parts[1],posts.filter(function(p){return tagsOf(p).indexOf(parts[1])>=0;}));
+  else if(kind==='t') resultView('#'+parts[1],posts.filter(function(p){return tagsOf(p).indexOf(parts[1])>=0;}),'',parts[1]);
   else if(kind==='a') resultView(parts[1]+'님이 쓴 글',posts.filter(function(p){return p['작성자']===parts[1];}));
   else homeView();
 }
@@ -468,27 +499,42 @@ function regionBox(list){
   return {list:on?list.filter(function(p){return p['지역']===on;}):list,
     html:'<select id="region" aria-label="지역으로 거르기"><option value="">모든 지역</option>'+names.map(function(r){return '<option value="'+esc(r)+'"'+(r===on?' selected':'')+'>'+esc(r)+' ('+n[r]+')</option>';}).join('')+'</select>'};
 }
+function tagBox(list,hide){
+  var on=(tagPicks[route]||[]).filter(function(t){ return list.some(function(p){return tagsOf(p).indexOf(t)>=0;}); });
+  var left=list.filter(function(p){ var ts=tagsOf(p); return on.every(function(t){return ts.indexOf(t)>=0;}); }), c={};
+  left.forEach(function(p){ tagsOf(p).forEach(function(t){ if(t!==hide&&on.indexOf(t)<0) c[t]=(c[t]||0)+1; }); });
+  var rest=Object.keys(c).sort(function(a,b){return c[b]-c[a];}).slice(0,12);
+  tagPicks[route]=on;
+  return {list:left, html:on.length||rest.length?'<div class="chips tagbar" id="tagbar" role="group" aria-label="태그로 거르기">'+
+    on.map(function(t){return '<button data-t="'+esc(t)+'" aria-pressed="true">#'+esc(t)+' <span aria-hidden="true">×</span></button>';}).join('')+
+    rest.map(function(t){return '<button data-t="'+esc(t)+'" aria-pressed="false">#'+esc(t)+' '+c[t]+'</button>';}).join('')+'</div>':''};
+}
+function bindTags(){ if($('tagbar')) $('tagbar').onclick=function(e){
+  var b=e.target.closest('[data-t]'); if(!b) return; var t=b.getAttribute('data-t'), on=tagPicks[route], i=on.indexOf(t);
+  i>=0?on.splice(i,1):on.push(t); render();
+}; }
 function bindRegion(){ if($('region')) $('region').onchange=function(){ regionPick=this.value; render(); }; }
 function gemView(sub){
-  var all=posts.filter(isGem), box=regionBox(all.filter(function(p){return !sub||p['분류']===sub;}));
+  var all=posts.filter(isGem), box=regionBox(all.filter(function(p){return !sub||p['분류']===sub;})), tb=tagBox(box.list);
   var chip=function(to,name,n,on){ return '<button data-go="'+to+'" aria-pressed="'+on+'">'+name+' '+n+'</button>'; };
   $('main').innerHTML='<div class="bar"><h2>보석함'+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="'+writeTo+'">담기</button></div><p class="hint">가보고 싶은 곳, 사고 싶은 것을 담아두는 곳이에요.</p><div class="chips">'+
-    chip('j','전체',all.length,!sub)+[].concat(CATS['미용'],CATS['생활']).map(function(s){ return chip('j/'+enc(s),s,all.filter(function(p){return p['분류']===s;}).length,s===sub); }).join('')+'</div>'+box.html+
-    (box.list.length?rows(box.list):'<div class="empty">아직 담아둔 곳이 없어요.<br><button class="btn go" data-go="'+writeTo+'">보석함에 담기</button></div>')+searchBox();
-  bindSearch(); bindRegion();
+    chip('j','전체',all.length,!sub)+[].concat(CATS['미용'],CATS['생활']).map(function(s){ return chip('j/'+enc(s),s,all.filter(function(p){return p['분류']===s;}).length,s===sub); }).join('')+'</div>'+box.html+tb.html+
+    (tb.list.length?rows(tb.list):'<div class="empty">아직 담아둔 곳이 없어요.<br><button class="btn go" data-go="'+writeTo+'">보석함에 담기</button></div>')+searchBox();
+  bindSearch(); bindRegion(); bindTags();
 }
 function listView(m,sub,gem){
   var both=posts.filter(function(p){return p['대분류']===m&&(!sub||p['분류']===sub);});
-  var box=regionBox(both.filter(function(p){return isGem(p)===gem;})), list=box.list, tail=gem?'/'+enc(GEM):'';
+  var box=regionBox(both.filter(function(p){return isGem(p)===gem;})), tb=tagBox(box.list), list=tb.list, tail=gem?'/'+enc(GEM):'';
   var here='c/'+enc(m)+'/'+enc(sub||''), seg=function(g,name){ return '<button data-go="'+here.replace(/\/$/,g?'/':'')+(g?'/'+enc(GEM):'')+'" aria-pressed="'+(g===gem)+'">'+name+' '+both.filter(function(p){return isGem(p)===g;}).length+'</button>'; };
   $('main').innerHTML='<div class="bar"><h2>'+m+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="'+writeTo+'">글쓰기</button></div><div class="chips">'+
-    ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?(gem?'/':''):'/'+enc(s))+tail+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div><div class="seg">'+seg(false,usual(m))+seg(true,GEM)+'</div>'+box.html+
+    ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?(gem?'/':''):'/'+enc(s))+tail+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div><div class="seg">'+seg(false,usual(m))+seg(true,GEM)+'</div>'+box.html+tb.html+
     (list.length?rows(list):empty(gem?'아직 담아둔 곳이 없어요.':'아직 글이 없어요.'))+searchBox();
-  bindSearch(); bindRegion();
+  bindSearch(); bindRegion(); bindTags();
 }
-function resultView(title,list,q){
-  $('main').innerHTML='<div class="bar"><h2>'+esc(title)+'</h2><span class="meta">'+list.length+'개</span></div>'+(list.length?rows(list):'<p class="empty">맞는 글이 없어요.</p>')+searchBox(q);
-  bindSearch();
+function resultView(title,list,q,hide){
+  var tb=tagBox(list,hide); list=tb.list;
+  $('main').innerHTML='<div class="bar"><h2>'+esc(title)+'</h2><span class="meta">'+list.length+'개</span></div>'+tb.html+(list.length?rows(list):'<p class="empty">맞는 글이 없어요.</p>')+searchBox(q);
+  bindSearch(); bindTags();
 }
 function postView(p){
   var h='<article class="post"><div class="bar"><h2>'+esc(p['대분류'])+' &gt; '+esc(p['분류'])+'</h2><button data-go="c/'+enc(p['대분류'])+'/'+enc(p['분류'])+(isGem(p)?'/'+enc(GEM):'')+'">목록</button></div>'+
@@ -547,6 +593,45 @@ function writeView(post,from,gem,convert){
       :'<textarea id="'+id+'" data-f="'+f[0]+'" rows="'+(f[2]==='big'?8:3)+'" placeholder="'+ph+'">'+v+'</textarea>');
   }
   function keep(){ document.querySelectorAll('#write [data-f]').forEach(function(el){ d[el.dataset.f]=el.value; }); }
+  function tagField(){
+    return '<label for="tagin">해시태그</label><input type="hidden" id="tagval" data-f="해시태그" value="'+esc(tagsOf(d).map(function(t){return '#'+t;}).join(' '))+'"><div class="chips picked" id="picked"></div>'+
+      '<input id="tagin" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="예: 보톡스 (치면 써둔 태그가 나와요)"><div class="chips" id="sugs" aria-live="polite"></div>';
+  }
+  function bindTagField(){
+    var tags=tagsOf(d), known=knownTags(d['분류'],post&&post.ID), box=$('tagin');
+    function clean(v){ return v.normalize('NFC').replace(/[\s,#]+/g,''); }
+    function find(t){ return known.find(function(k){return k.toLowerCase()===t.toLowerCase();}); }
+    function sync(){ d['해시태그']=tags.map(function(t){return '#'+t;}).join(' '); $('tagval').value=d['해시태그']; if(!post){ keep(); setDraft(d); } show(); }
+    function add(t){ if(t&&tags.indexOf(t)<0) tags.push(t); box.value=''; sync(); }
+    // 써둔 태그면 바로 넣고, 비슷한 태그가 있으면 먼저 물어봅니다. 넣었으면 true
+    function commit(){ var t=clean(box.value); if(!t){ box.value=''; return true; } var k=find(t); if(k||!similar(t,known).length){ add(k||t); return true; } box.value=t; show(); return false; }
+    function chip(a,t,text,cls){ return '<button type="button" data-a="'+a+'" data-t="'+esc(t)+'" class="'+(cls||'')+'">'+text+'</button>'; }
+    function show(){
+      var t=clean(box.value), h='';
+      $('picked').innerHTML=tags.map(function(x){ return '<button type="button" data-t="'+esc(x)+'" aria-label="'+esc(x)+' 태그 빼기" aria-pressed="true">#'+esc(x)+' ×</button>'; }).join('');
+      if(t){
+        var j=jamo(t), near=find(t)?[]:similar(t,known), hit=known.filter(function(k){return tags.indexOf(k)<0&&near.indexOf(k)<0&&jamo(k).indexOf(j)>=0;}).slice(0,8);
+        if(near.length) h+='<span class="hint ask">혹시 이 태그인가요?</span>';
+        h+=near.concat(hit).map(function(k){return chip('add',k,'#'+esc(k));}).join('');
+        if(!find(t)) h+=chip('add',t,'+ #'+esc(t)+' 새로 만들기','fresh');
+      } else {
+        // 메모에서 가져온 태그가 써둔 태그와 비슷하면 바꾸기를 제안합니다.
+        tags.forEach(function(x){ if(!find(x)) similar(x,known).slice(0,1).forEach(function(k){ h+='<button type="button" class="fresh" data-a="swap" data-t="'+esc(k)+'" data-old="'+esc(x)+'">#'+esc(x)+' → #'+esc(k)+'로 바꾸기</button>'; }); });
+        h+=known.filter(function(k){return tags.indexOf(k)<0;}).slice(0,12).map(function(k){return chip('add',k,'#'+esc(k));}).join('');
+      }
+      $('sugs').innerHTML=h;
+    }
+    $('picked').onclick=function(e){ var b=e.target.closest('[data-t]'); if(b){ tags.splice(tags.indexOf(b.getAttribute('data-t')),1); sync(); } };
+    $('sugs').onclick=function(e){
+      var b=e.target.closest('[data-t]'); if(!b) return; var t=b.getAttribute('data-t');
+      if(b.getAttribute('data-a')==='swap'){ tags.splice(tags.indexOf(b.getAttribute('data-old')),1); }
+      add(t); $('err').textContent='';
+    };
+    box.oninput=function(e){ if(!e.isComposing&&/[\s,]$/.test(box.value)) commit(); else show(); };
+    box.addEventListener('compositionend',function(){ setTimeout(function(){ if(/[\s,]$/.test(box.value)) commit(); else show(); },0); });
+    box.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); if(!e.isComposing) commit(); } };
+    show(); return commit;
+  }
   function showShots(){
     $('picks').innerHTML=shots.map(function(u,i){ return '<div>'+picTag(u,300,'사진 '+(i+1))+'<button type="button" data-x="'+i+'" aria-label="사진 '+(i+1)+' 빼기">빼기</button></div>'; }).join('');
   }
@@ -558,13 +643,13 @@ function writeView(post,from,gem,convert){
       '<label for="cat">카테고리</label><select id="cat" data-f="분류">'+Object.keys(CATS).map(function(k){ return '<optgroup label="'+k+'">'+CATS[k].map(function(s){return '<option'+(s===sub?' selected':'')+'>'+s+'</option>';}).join('')+'</optgroup>'; }).join('')+'</select>'+
       '<span class="lab">어떤 글이에요?</span><div class="seg" id="kind"><button type="button" data-k="후기" aria-pressed="'+!isGem(d)+'">'+(m==='미용'?'다녀온 후기':'정보·후기')+'</button><button type="button" data-k="보석함" aria-pressed="'+isGem(d)+'">보석함에 담기</button></div>'+
       (post?'':'<label for="nick">닉네임</label><input id="nick" maxlength="20" autocomplete="nickname" placeholder="글에 표시될 이름" value="'+esc(nick)+'">')+
-      field(['제목','제목','text','한눈에 알아볼 제목'],sub)+field(['해시태그','해시태그','text','#피부과 #포텐자'],sub)+
+      field(['제목','제목','text','한눈에 알아볼 제목'],sub)+tagField()+
       FIELDS[m].filter(function(f){return !isGem(d)||GEM_HIDE.indexOf(f[0])<0;}).map(function(f){return field(f,sub);}).join('')+
       '<label for="photo">사진 (최대 5장)</label><input id="photo" type="file" accept="image/*" multiple><div class="picks" id="picks"></div><p class="hint">링크를 아는 사람은 누구나 볼 수 있으니 얼굴은 가리고 올려주세요. 사진은 임시저장되지 않아요.</p>'+
       (isGem(d)?field(['추천메모','메모','area','왜 담아뒀는지, 언제 갈 건지'],sub):'<div class="two"><div><label for="score">추천지수</label><select id="score" data-f="추천지수"><option value="">미정</option>'+[5,4,3,2,1].map(function(n){return '<option value="'+n+'"'+(parseInt(d['추천지수'],10)===n?' selected':'')+'>'+'★'.repeat(n)+' '+n+'점</option>';}).join('')+'</select></div><div>'+field(['추천메모','추천 메모','text','2주 경과 후 수정예정'],sub)+'</div></div>')+
       '<div class="pw"><label for="pw">글쓰기 비밀번호</label><input id="pw" type="password" autocomplete="current-password" value="'+esc(pw)+'"></div>'+
       '<p class="err" id="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-go="'+(post?'p/'+esc(post.ID):'')+'">취소</button><span class="end"><button class="btn go" id="save">'+(post?'수정 저장':'올리기')+'</button></span></div></form>';
-    showShots();
+    showShots(); var commitTag=bindTagField();
     $('kind').onclick=function(e){ var k=e.target.getAttribute('data-k'); if(!k||busy) return; keep(); d['구분']=k; if(!post) setDraft(d); draw(); };
     $('picks').onclick=function(e){ var x=e.target.getAttribute('data-x'); if(x!==null&&!busy){ shots.splice(+x,1); showShots(); } };
     $('photo').onchange=function(){
@@ -585,6 +670,8 @@ function writeView(post,from,gem,convert){
     if($('wipe')) $('wipe').onclick=function(){ setDraft(null); writeView(null,from,gem); };
     $('write').onsubmit=function(e){
       e.preventDefault(); keep();
+      if(!commitTag()){ $('err').textContent='해시태그를 확인해주세요. 비슷한 태그가 이미 있어요.'; $('tagin').focus(); return; }
+      keep();
       var who=post?post['작성자']||'':$('nick').value.trim();
       if(!post&&!who){ $('err').textContent='닉네임을 적어주세요.'; $('nick').focus(); return; }
       if(!d['제목']||!d['제목'].trim()){ $('err').textContent='제목을 적어주세요.'; $('f_제목').focus(); return; }
