@@ -42,7 +42,7 @@ ul{list-style:none}
 .rings{position:absolute;left:213px;top:0;bottom:0;width:28px;display:flex;flex-direction:column;justify-content:space-between;padding:70px 0;pointer-events:none;z-index:2}
 .rings i{height:9px;border-radius:5px;background:linear-gradient(#fff,#b9c5cc 55%,#8d9aa2);border:1px solid #8d9aa2}
 .tabs{position:absolute;left:100%;top:66px;display:flex;flex-direction:column;gap:5px}
-.tabs button{font-family:var(--pixel);font-size:12px;width:66px;min-height:38px;padding:0 9px;color:#fff;background:var(--blue);border:1px solid #154f69;border-left:0;border-radius:0 7px 7px 0}
+.tabs button{font-family:var(--pixel);font-size:12px;width:68px;min-height:38px;padding:0 6px 0 8px;white-space:nowrap;color:#fff;background:var(--blue);border:1px solid #154f69;border-left:0;border-radius:0 7px 7px 0}
 .tabs button[aria-current=page]{background:#fff;color:var(--ink);border-color:var(--stitch)}
 .tabs .big{display:none}
 .tabs .w{background:var(--pink);border-color:#9b1c50}
@@ -99,6 +99,15 @@ ul{list-style:none}
 .picks div{position:relative}
 .picks img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:var(--wash)}
 .picks button{position:absolute;right:0;top:0;min-width:44px;min-height:34px;text-align:center;font-size:13px;color:#fff;background:rgba(40,44,52,.82);border-radius:0 4px 0 4px}
+.gem{font:12px/1 var(--pixel);color:#5b2a86;background:#f0e4fa;border:1px solid #cdaee6;padding:1px 4px;margin-left:6px;white-space:nowrap}
+.post h1 .gem{font-weight:400;vertical-align:middle}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:2px 0 8px}
+.seg button{min-height:42px;text-align:center;border:1px solid var(--line);background:var(--wash);font-size:15px}
+.seg button:first-child{border-radius:4px 0 0 4px}
+.seg button:last-child{border-radius:0 4px 4px 0;border-left:0}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:#154f69;color:#fff}
+#region{margin:2px 0 6px}
+.wide{width:100%;margin-top:14px;text-align:center}
 .hint{font-size:14px;color:var(--soft);margin-top:6px}
 .empty{padding:44px 10px;text-align:center;color:var(--soft)}
 .empty .btn{margin-top:12px}
@@ -211,20 +220,33 @@ var CATS = {
 var FIELDS = {
   '미용': [
     ['업체명','병원','text','병원이나 샵 이름'],
+    ['지역','지역','region',''],
+    ['인근역','인근 지하철역','text','예: 건대입구역'],
     ['시술내용','시술','area','- 받은 시술을 한 줄에 하나씩'],
     ['소요시간','시술시간','area','예: 1시간 30분 (마취 20분 포함)'],
     ['과정','시술과정','big','순서대로 편하게 적어주세요'],
     ['고통후기','고통후기','area','얼마나 아팠는지'],
-    ['가격','가격','text','예: 3개 합쳐서 174,000원']
+    ['가격','가격','text','예: 3개 합쳐서 174,000원'],
+    ['링크','링크','text','지도, 인스타, 예약 링크']
   ],
   '생활': [
     ['업체명','업체','text',''],
+    ['지역','지역','region',''],
+    ['인근역','인근 지하철역','text','예: 건대입구역'],
     ['내용','내용','big','알게 된 정보를 적어주세요'],
     ['가격','가격','text','예: 19,900원'],
     ['기간','기간','text','예: 12월 31일까지'],
     ['링크','링크','text','https://']
   ]
 };
+// 지역 드롭다운. 도시를 더하거나 빼려면 여기만 고치면 됩니다.
+var REGIONS = {
+  '특별시·광역시': ['서울','부산','대구','인천','광주','대전','울산','세종'],
+  '경기도': ['수원','성남','의정부','안양','부천','광명','평택','동두천','안산','고양','과천','구리','남양주','오산','시흥','군포','의왕','하남','용인','파주','이천','안성','김포','화성','광주','양주','포천','여주'].map(function(c){return '경기 '+c;}),
+  '그 밖의 도시': ['청주','천안','전주','창원','포항','제주'],
+  '기타': ['온라인','그 외 지역']
+};
+var GEM = '보석함', GEM_HIDE = ['소요시간','과정','고통후기'];
 var MASSAGE = {'업체명':'업체','시술내용':'코스','소요시간':'관리시간','과정':'관리과정','고통후기':'압·통증 후기'};
 var LABELS = {
   '마사지':MASSAGE, '경락':MASSAGE,
@@ -251,13 +273,19 @@ var DEMO = [{
 /* ===== 도구 ===== */
 var GAS = typeof google !== 'undefined' && google.script && google.script.run;
 var LIVE = GAS || API_URL;
+var regionPick = '', oldServer = false;
 var posts = [], siteUrl = '', route = '', loaded = false, writeTo = 'w';
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';}); }
 function enc(s){ return encodeURIComponent(s); }
 function dec(s){ try{ return decodeURIComponent(s); }catch(e){ return s; } }
 function tagsOf(p){ return String(p['해시태그']||'').split(/[\s,#]+/).filter(Boolean); }
-function label(sub,f){ return (LABELS[sub]&&LABELS[sub][f[0]])||f[1]; }
+function isGem(p){ return p['구분']===GEM; }
+function usual(m){ return m==='생활'?'정보':'후기'; }
+function label(sub,f,gem){
+  if(gem&&f[0]==='시술내용') return LABELS[sub]===MASSAGE?'받고 싶은 코스':'받고 싶은 시술';
+  return (LABELS[sub]&&LABELS[sub][f[0]])||f[1];
+}
 function mainOf(sub){ return CATS['미용'].indexOf(sub)>=0?'미용':'생활'; }
 function seoulDay(t){ return new Date(t+9*3600e3).toISOString().slice(0,10); }
 function isNew(p){ return String(p['작성일']).slice(0,10)>=seoulDay(Date.now()-2*864e5); }
@@ -317,7 +345,7 @@ function call(name,args){
   DEMO=DEMO.filter(function(x){return x.ID!==args[1];});
   return Promise.resolve(true);
 }
-function load(){ return call('getPosts').then(function(r){ posts=r.posts; siteUrl=GAS?r.url:location.href.split('#')[0]; loaded=true; }); }
+function load(){ return call('getPosts').then(function(r){ posts=r.posts; oldServer=LIVE&&!(r.version>=2); siteUrl=GAS?r.url:location.href.split('#')[0]; loaded=true; }); }
 function errText(e){ return String(e&&e.message||e).replace(/^(Exception|Error):\s*/,''); }
 
 /* ===== 이동 ===== */
@@ -338,24 +366,26 @@ function render(){
   if(!loaded) return;
   var parts=route.split('/').map(dec), kind=parts[0];
   var post=(kind==='p'||kind==='w')&&posts.find(function(p){return p.ID===parts[1];});
-  var main=kind==='c'?parts[1]:post?post['대분류']:'', sub=kind==='c'?parts[2]:post?post['분류']:kind==='w'?parts[2]||'':'';
-  if(kind==='w'&&!CATS[mainOf(sub)].includes(sub)) sub='';
-  // 보고 있던 카테고리를 글쓰기로 넘깁니다. 예: w//경락
-  writeTo='w'+(sub||CATS[main]?'//'+enc(sub||CATS[main][0]):'');
+  var main=kind==='c'?parts[1]:post?post['대분류']:'', sub=kind==='c'?parts[2]:post?post['분류']:kind==='w'?parts[2]||'':kind==='j'?parts[1]||'':'';
+  var gem=kind==='j'||(post?isGem(post):(kind==='c'||kind==='w')&&parts[3]===GEM);
+  if((kind==='w'||kind==='j')&&!CATS[mainOf(sub)].includes(sub)) sub='';
+  // 보고 있던 카테고리를 글쓰기로 넘깁니다. 예: w//경락/보석함
+  writeTo='w'+(sub||CATS[main]||gem?'//'+enc(sub||(CATS[main]||[''])[0])+(gem?'/'+enc(GEM):''):'');
   var today=seoulDay(Date.now());
   $('book').classList.toggle('home',!route);
-  $('demo').innerHTML=LIVE?'':'<div class="demo">미리보기예요. 글을 써볼 수 있지만 저장되지는 않아요.</div>';
+  $('demo').innerHTML=oldServer?'<div class="demo">Apps Script가 예전 버전이에요. 새 Code.gs를 넣고 새 버전으로 배포해야 지역과 보석함이 저장돼요.</div>':LIVE?'':'<div class="demo">미리보기예요. 글을 써볼 수 있지만 저장되지는 않아요.</div>';
   $('count').innerHTML='오늘 올린 글 <b>'+posts.filter(function(p){return String(p['작성일']).slice(0,10)===today;}).length+'</b> | 전체 '+posts.length;
   var tab=function(to,name,on,cls){ return '<button data-go="'+to+'"'+(on?' aria-current="page"':'')+' class="'+cls+'">'+name+'</button>'; }, th=tab('','홈',!route,'');
   Object.keys(CATS).forEach(function(m){
     th+=tab('c/'+enc(m),m,main===m&&kind!=='w','big');
-    CATS[m].forEach(function(s){ th+=tab('c/'+enc(m)+'/'+enc(s),s,s===sub&&kind!=='w','small'); });
+    CATS[m].forEach(function(s){ th+=tab('c/'+enc(m)+'/'+enc(s),s,s===sub&&kind!=='w'&&kind!=='j','small'); });
   });
-  $('tabs').innerHTML=th+tab(writeTo,'글쓰기',kind==='w','w');
+  $('tabs').innerHTML=th+tab('j',GEM,kind==='j','')+tab(writeTo,'글쓰기',kind==='w','w');
   sideView();
-  if(kind==='c'&&CATS[main]) listView(main,sub);
+  if(kind==='c'&&CATS[main]) listView(main,sub,gem);
+  else if(kind==='j') gemView(sub);
   else if(kind==='p') post?postView(post):missing();
-  else if(kind==='w') writeView(post||null,sub);
+  else if(kind==='w') writeView(post||null,sub,gem,!!post&&parts[2]==='후기');
   else if(kind==='s') resultView('검색: '+parts[1],posts.filter(function(p){return Object.keys(p).some(function(k){return k!=='ID'&&String(p[k]).toLowerCase().indexOf(parts[1].toLowerCase())>=0;});}),parts[1]);
   else if(kind==='t') resultView('#'+parts[1],posts.filter(function(p){return tagsOf(p).indexOf(parts[1])>=0;}));
   else if(kind==='a') resultView(parts[1]+'님이 쓴 글',posts.filter(function(p){return p['작성자']===parts[1];}));
@@ -378,17 +408,17 @@ function sideView(){
 
 function rows(list){
   return '<ul>'+list.map(function(p){
-    var ph=pics(p)[0], s=stars(p), m=[p['작성자'],p['업체명'],p['가격']].filter(Boolean).map(esc);
-    m.push(s?'<span class="score" aria-label="추천지수 5점 중 '+parseInt(p['추천지수'],10)+'점">'+s+'</span>':'추천지수 미정');
-    return '<li><button class="row'+(ph?' pic':'')+'" data-go="p/'+esc(p.ID)+'"><strong><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(isNew(p)?'<span class="new">N</span>':'')+'</strong><span class="date">'+esc(String(p['작성일']).slice(5,10).replace('-','.'))+'</span><span class="meta">'+m.join(' · ')+'</span>'+(ph?picTag(ph,200,''):'')+'</button></li>';
+    var ph=pics(p)[0], s=stars(p), m=[p['작성자'],p['업체명'],[p['지역'],p['인근역']].filter(Boolean).join(' '),p['가격']].filter(Boolean).map(esc);
+    if(!isGem(p)) m.push(s?'<span class="score" aria-label="추천지수 5점 중 '+parseInt(p['추천지수'],10)+'점">'+s+'</span>':'추천지수 미정');
+    return '<li><button class="row'+(ph?' pic':'')+'" data-go="p/'+esc(p.ID)+'"><strong><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(isGem(p)?'<span class="gem">보석함</span>':'')+(isNew(p)?'<span class="new">N</span>':'')+'</strong><span class="date">'+esc(String(p['작성일']).slice(5,10).replace('-','.'))+'</span><span class="meta">'+m.join(' · ')+'</span>'+(ph?picTag(ph,200,''):'')+'</button></li>';
   }).join('')+'</ul>';
 }
-function searchBox(v){ return '<form class="search" id="search"><input type="search" aria-label="글 검색" placeholder="병원, 시술, 닉네임 검색" value="'+esc(v||'')+'"><button class="btn">검색</button></form>'; }
+function searchBox(v){ return '<form class="search" id="search"><input type="search" aria-label="글 검색" placeholder="병원, 지역, 역 이름 검색" value="'+esc(v||'')+'"><button class="btn">검색</button></form>'; }
 function bindSearch(){ $('search').onsubmit=function(e){ e.preventDefault(); var v=this.querySelector('input').value.trim(); if(v) go('s/'+enc(v)); }; }
-function empty(m){ return '<div class="empty">'+m+'<br><button class="btn go" data-go="'+writeTo+'">첫 글 쓰기</button></div>'; }
+function empty(m){ return '<div class="empty">'+m+'<br><button class="btn go" data-go="'+writeTo+'">글쓰기</button></div>'; }
 
 function room(){
-  var tag=function(x,y,t){ return '<g class="tag"><rect x="'+x+'" y="'+y+'" width="56" height="26" fill="#fff" stroke="#33363d"/><text x="'+(x+28)+'" y="'+(y+19)+'" text-anchor="middle">'+t+'</text></g>'; };
+  var tag=function(x,y,t,w){ w=w||56; return '<g class="tag"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="26" fill="#fff" stroke="#33363d"/><text x="'+(x+w/2)+'" y="'+(y+19)+'" text-anchor="middle">'+t+'</text></g>'; };
   var r=function(x,y,w,h,c){ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>'; };
   var stripes=''; for(var i=0;i<480;i+=32) stripes+=r(i,0,16,136,'#f9d6e5');
   var boards=''; for(i=0;i<480;i+=60) boards+=r(i,136,2,64,'#c99a6b');
@@ -406,6 +436,9 @@ function room(){
     r(30,100,122,10,'#fff')+r(34,110,114,26,'#f3e3ea')+r(86,110,2,26,'#d9b9c8')+r(56,121,10,4,'#c92a6b')+r(108,121,10,4,'#c92a6b')+r(36,136,8,34,'#d9b9c8')+r(138,136,8,34,'#d9b9c8')+
     r(38,84,10,16,'#1d6a8c')+r(40,78,6,6,'#33363d')+r(128,88,8,12,'#f0a63c')+r(140,80,6,20,'#c92a6b')+r(140,74,6,6,'#ffe9a3')+
     r(74,150,36,10,'#c92a6b')+r(78,160,6,20,'#8a5a36')+r(100,160,6,20,'#8a5a36')+tag(62,2,'미용')+'</g>'+
+    // 보석 상자 -> 보석함
+    '<g role="button" tabindex="0" aria-label="보석 상자, 보석함 보기" data-go="j">'+
+    r(280,142,42,30,'#8a5a36')+r(284,146,34,22,'#a8703f')+r(280,128,42,14,'#8a5a36')+r(284,130,34,10,'#f6bfd6')+r(290,132,6,6,'#8fc3d8')+r(299,130,6,8,'#fff')+r(308,132,6,6,'#c92a6b')+r(298,142,6,10,'#ffe9a3')+tag(259,98,'보석함',66)+'</g>'+
     // 선반과 택배 -> 생활
     '<g role="button" tabindex="0" aria-label="선반, 생활 글 보기" data-go="c/'+enc('생활')+'">'+
     r(330,30,122,140,'#a8703f')+r(338,38,106,36,'#8a5a36')+r(338,82,106,36,'#8a5a36')+r(338,126,106,36,'#8a5a36')+
@@ -416,7 +449,7 @@ function room(){
 function homeView(){
   var grid=Object.keys(CATS).map(function(m){
     return '<div><h3>'+m+'</h3>'+CATS[m].map(function(s){
-      var l=posts.filter(function(p){return p['분류']===s;});
+      var l=posts.filter(function(p){return p['분류']===s&&!isGem(p);});
       return '<button data-go="c/'+enc(m)+'/'+enc(s)+'">'+s+' <span>'+l.filter(isNew).length+'/'+l.length+'</span></button>';
     }).join('')+'</div>';
   }).join('');
@@ -426,20 +459,40 @@ function homeView(){
   bindSearch();
 }
 function tagBtn(t){ return '<button data-go="t/'+enc(t)+'">#'+esc(t)+'</button>'; }
-function listView(m,sub){
-  var list=posts.filter(function(p){return p['대분류']===m&&(!sub||p['분류']===sub);});
+function regionBox(list){
+  var n={}; list.forEach(function(p){ if(p['지역']) n[p['지역']]=(n[p['지역']]||0)+1; });
+  var names=[].concat.apply([],Object.keys(REGIONS).map(function(k){return REGIONS[k];})).filter(function(r){return n[r];});
+  Object.keys(n).forEach(function(r){ if(names.indexOf(r)<0) names.push(r); });
+  if(!names.length) return {html:'',list:list};
+  var on=n[regionPick]?regionPick:'';
+  return {list:on?list.filter(function(p){return p['지역']===on;}):list,
+    html:'<select id="region" aria-label="지역으로 거르기"><option value="">모든 지역</option>'+names.map(function(r){return '<option value="'+esc(r)+'"'+(r===on?' selected':'')+'>'+esc(r)+' ('+n[r]+')</option>';}).join('')+'</select>'};
+}
+function bindRegion(){ if($('region')) $('region').onchange=function(){ regionPick=this.value; render(); }; }
+function gemView(sub){
+  var all=posts.filter(isGem), box=regionBox(all.filter(function(p){return !sub||p['분류']===sub;}));
+  var chip=function(to,name,n,on){ return '<button data-go="'+to+'" aria-pressed="'+on+'">'+name+' '+n+'</button>'; };
+  $('main').innerHTML='<div class="bar"><h2>보석함'+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="'+writeTo+'">담기</button></div><p class="hint">가보고 싶은 곳, 사고 싶은 것을 담아두는 곳이에요.</p><div class="chips">'+
+    chip('j','전체',all.length,!sub)+[].concat(CATS['미용'],CATS['생활']).map(function(s){ return chip('j/'+enc(s),s,all.filter(function(p){return p['분류']===s;}).length,s===sub); }).join('')+'</div>'+box.html+
+    (box.list.length?rows(box.list):'<div class="empty">아직 담아둔 곳이 없어요.<br><button class="btn go" data-go="'+writeTo+'">보석함에 담기</button></div>')+searchBox();
+  bindSearch(); bindRegion();
+}
+function listView(m,sub,gem){
+  var both=posts.filter(function(p){return p['대분류']===m&&(!sub||p['분류']===sub);});
+  var box=regionBox(both.filter(function(p){return isGem(p)===gem;})), list=box.list, tail=gem?'/'+enc(GEM):'';
+  var here='c/'+enc(m)+'/'+enc(sub||''), seg=function(g,name){ return '<button data-go="'+here.replace(/\/$/,g?'/':'')+(g?'/'+enc(GEM):'')+'" aria-pressed="'+(g===gem)+'">'+name+' '+both.filter(function(p){return isGem(p)===g;}).length+'</button>'; };
   $('main').innerHTML='<div class="bar"><h2>'+m+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="'+writeTo+'">글쓰기</button></div><div class="chips">'+
-    ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?'':'/'+enc(s))+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div>'+
-    (list.length?rows(list):empty('아직 글이 없어요.'))+searchBox();
-  bindSearch();
+    ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?(gem?'/':''):'/'+enc(s))+tail+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div><div class="seg">'+seg(false,usual(m))+seg(true,GEM)+'</div>'+box.html+
+    (list.length?rows(list):empty(gem?'아직 담아둔 곳이 없어요.':'아직 글이 없어요.'))+searchBox();
+  bindSearch(); bindRegion();
 }
 function resultView(title,list,q){
   $('main').innerHTML='<div class="bar"><h2>'+esc(title)+'</h2><span class="meta">'+list.length+'개</span></div>'+(list.length?rows(list):'<p class="empty">맞는 글이 없어요.</p>')+searchBox(q);
   bindSearch();
 }
 function postView(p){
-  var h='<article class="post"><div class="bar"><h2>'+esc(p['대분류'])+' &gt; '+esc(p['분류'])+'</h2><button data-go="c/'+enc(p['대분류'])+'/'+enc(p['분류'])+'">목록</button></div>'+
-    '<h1><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+'</h1>'+
+  var h='<article class="post"><div class="bar"><h2>'+esc(p['대분류'])+' &gt; '+esc(p['분류'])+'</h2><button data-go="c/'+enc(p['대분류'])+'/'+enc(p['분류'])+(isGem(p)?'/'+enc(GEM):'')+'">목록</button></div>'+
+    '<h1><span class="pre'+(p['대분류']==='생활'?' b':'')+'">'+esc(p['분류'])+')</span> '+esc(p['제목'])+(isGem(p)?'<span class="gem">보석함</span>':'')+'</h1>'+
     '<p class="meta">'+(p['작성자']?'<button class="by" data-go="a/'+enc(p['작성자'])+'">'+esc(p['작성자'])+'</button> · ':'')+esc(p['작성일'])+(p['수정일']?' (수정 '+esc(p['수정일'])+')':'')+'</p>';
   var t=tagsOf(p); if(t.length) h+='<div class="chips">'+t.map(tagBtn).join('')+'</div>';
   var ph=pics(p);
@@ -448,11 +501,12 @@ function postView(p){
   FIELDS[p['대분류']].forEach(function(f){
     var v=p[f[0]]; if(!v) return;
     var body=f[0]==='링크'&&/^https?:\/\//i.test(v)?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':esc(v);
-    h+='<div><dt>'+esc(label(p['분류'],f))+'</dt><dd>'+body+'</dd></div>';
+    h+='<div><dt>'+esc(label(p['분류'],f,isGem(p)))+'</dt><dd>'+body+'</dd></div>';
   });
   var s=stars(p);
-  h+='<div><dt>추천지수</dt><dd>'+(s?'<span class="score">'+s+'</span> '+parseInt(p['추천지수'],10)+'/5':'<span class="tbd">미정</span>')+(p['추천메모']?' '+esc(p['추천메모']):'')+'</dd></div></dl>'+
-    '<div class="acts"><button class="btn" id="share">퍼가기(링크 복사)</button><span class="end"><button class="btn" data-go="w/'+esc(p.ID)+'">수정</button><button class="btn" id="del">삭제</button></span></div></article>';
+  if(isGem(p)) h+=(p['추천메모']?'<div><dt>메모</dt><dd>'+esc(p['추천메모'])+'</dd></div>':'')+'</dl><button class="btn go wide" data-go="w/'+esc(p.ID)+'/'+enc('후기')+'">'+(p['대분류']==='미용'?'다녀왔어요! 후기로 바꾸기':'해봤어요! 정보 글로 바꾸기')+'</button>';
+  else h+='<div><dt>추천지수</dt><dd>'+(s?'<span class="score">'+s+'</span> '+parseInt(p['추천지수'],10)+'/5':'<span class="tbd">미정</span>')+(p['추천메모']?' '+esc(p['추천메모']):'')+'</dd></div></dl>';
+  h+='<div class="acts"><button class="btn" id="share">퍼가기(링크 복사)</button><span class="end"><button class="btn" data-go="w/'+esc(p.ID)+'">수정</button><button class="btn" id="del">삭제</button></span></div></article>';
   $('main').innerHTML=h;
   $('share').onclick=function(){
     if(!LIVE) return toast('배포한 사이트에서 쓸 수 있어요.');
@@ -476,13 +530,19 @@ $('askForm').onsubmit=function(e){
 };
 
 /* ===== 글쓰기 ===== */
-function writeView(post,from){
+function writeView(post,from,gem,convert){
   var draft=post?null:getDraft(), d=Object.assign({'분류':'피부시술'},post||draft||{});
-  if(!post&&from&&d._from!==from){ d['분류']=from; d._from=from; }
+  var key=(from||'')+(gem?'/'+GEM:'');
+  if(!post&&key&&d._from!==key){ if(from) d['분류']=from; d['구분']=gem?GEM:'후기'; d._from=key; }
+  if(convert) d['구분']='후기';
   var shots=post?pics(post):[], busy=false; // 드라이브 링크 또는 아직 안 올린 data: 사진
   function field(f,sub){
+    if(f[2]==='region'){
+      var now=d[f[0]]||'', known=false, o=Object.keys(REGIONS).map(function(k){ return '<optgroup label="'+k+'">'+REGIONS[k].map(function(r){ if(r===now) known=true; return '<option'+(r===now?' selected':'')+'>'+r+'</option>'; }).join('')+'</optgroup>'; }).join('');
+      return '<label for="f_지역">지역</label><select id="f_지역" data-f="지역"><option value="">선택 안 함</option>'+(now&&!known?'<option selected>'+esc(now)+'</option>':'')+o+'</select>';
+    }
     var id='f_'+f[0], v=esc(d[f[0]]||''), ph=esc(f[3]);
-    return '<label for="'+id+'">'+esc(label(sub,f))+'</label>'+(f[2]==='text'
+    return '<label for="'+id+'">'+esc(label(sub,f,isGem(d)))+'</label>'+(f[2]==='text'
       ?'<input id="'+id+'" data-f="'+f[0]+'" value="'+v+'" placeholder="'+ph+'">'
       :'<textarea id="'+id+'" data-f="'+f[0]+'" rows="'+(f[2]==='big'?8:3)+'" placeholder="'+ph+'">'+v+'</textarea>');
   }
@@ -496,14 +556,16 @@ function writeView(post,from){
       (draft?'<div class="chips"><span class="meta">쓰다 만 글을 불러왔어요.</span><button type="button" id="wipe">새로 쓰기</button></div>':'')+
       (post?'':'<details id="paste"><summary>적어둔 메모 붙여넣기</summary><p>"병원:", "시술:", "가격:"처럼 적은 메모를 넣으면 아래 칸에 나눠 담아요.</p><textarea id="memo" rows="6" aria-label="메모"></textarea><button type="button" class="btn" id="fill">칸 채우기</button></details>')+
       '<label for="cat">카테고리</label><select id="cat" data-f="분류">'+Object.keys(CATS).map(function(k){ return '<optgroup label="'+k+'">'+CATS[k].map(function(s){return '<option'+(s===sub?' selected':'')+'>'+s+'</option>';}).join('')+'</optgroup>'; }).join('')+'</select>'+
+      '<span class="lab">어떤 글이에요?</span><div class="seg" id="kind"><button type="button" data-k="후기" aria-pressed="'+!isGem(d)+'">'+(m==='미용'?'다녀온 후기':'정보·후기')+'</button><button type="button" data-k="보석함" aria-pressed="'+isGem(d)+'">보석함에 담기</button></div>'+
       (post?'':'<label for="nick">닉네임</label><input id="nick" maxlength="20" autocomplete="nickname" placeholder="글에 표시될 이름" value="'+esc(nick)+'">')+
       field(['제목','제목','text','한눈에 알아볼 제목'],sub)+field(['해시태그','해시태그','text','#피부과 #포텐자'],sub)+
-      FIELDS[m].map(function(f){return field(f,sub);}).join('')+
+      FIELDS[m].filter(function(f){return !isGem(d)||GEM_HIDE.indexOf(f[0])<0;}).map(function(f){return field(f,sub);}).join('')+
       '<label for="photo">사진 (최대 5장)</label><input id="photo" type="file" accept="image/*" multiple><div class="picks" id="picks"></div><p class="hint">링크를 아는 사람은 누구나 볼 수 있으니 얼굴은 가리고 올려주세요. 사진은 임시저장되지 않아요.</p>'+
-      '<div class="two"><div><label for="score">추천지수</label><select id="score" data-f="추천지수"><option value="">미정</option>'+[5,4,3,2,1].map(function(n){return '<option value="'+n+'"'+(parseInt(d['추천지수'],10)===n?' selected':'')+'>'+'★'.repeat(n)+' '+n+'점</option>';}).join('')+'</select></div><div>'+field(['추천메모','추천 메모','text','2주 경과 후 수정예정'],sub)+'</div></div>'+
+      (isGem(d)?field(['추천메모','메모','area','왜 담아뒀는지, 언제 갈 건지'],sub):'<div class="two"><div><label for="score">추천지수</label><select id="score" data-f="추천지수"><option value="">미정</option>'+[5,4,3,2,1].map(function(n){return '<option value="'+n+'"'+(parseInt(d['추천지수'],10)===n?' selected':'')+'>'+'★'.repeat(n)+' '+n+'점</option>';}).join('')+'</select></div><div>'+field(['추천메모','추천 메모','text','2주 경과 후 수정예정'],sub)+'</div></div>')+
       '<div class="pw"><label for="pw">글쓰기 비밀번호</label><input id="pw" type="password" autocomplete="current-password" value="'+esc(pw)+'"></div>'+
       '<p class="err" id="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-go="'+(post?'p/'+esc(post.ID):'')+'">취소</button><span class="end"><button class="btn go" id="save">'+(post?'수정 저장':'올리기')+'</button></span></div></form>';
     showShots();
+    $('kind').onclick=function(e){ var k=e.target.getAttribute('data-k'); if(!k||busy) return; keep(); d['구분']=k; if(!post) setDraft(d); draw(); };
     $('picks').onclick=function(e){ var x=e.target.getAttribute('data-x'); if(x!==null&&!busy){ shots.splice(+x,1); showShots(); } };
     $('photo').onchange=function(){
       var input=this, files=[].slice.call(input.files), room=5-shots.length;
@@ -520,7 +582,7 @@ function writeView(post,from){
       Object.assign(d,got); setDraft(d); draw(); toast('칸을 채웠어요. 확인하고 올려주세요.');
     };
     if(!post) $('write').oninput=function(){ keep(); setDraft(d); };
-    if($('wipe')) $('wipe').onclick=function(){ setDraft(null); writeView(null,from); };
+    if($('wipe')) $('wipe').onclick=function(){ setDraft(null); writeView(null,from,gem); };
     $('write').onsubmit=function(e){
       e.preventDefault(); keep();
       var who=post?post['작성자']||'':$('nick').value.trim();
@@ -528,7 +590,7 @@ function writeView(post,from){
       if(!d['제목']||!d['제목'].trim()){ $('err').textContent='제목을 적어주세요.'; $('f_제목').focus(); return; }
       var pw=$('pw').value, m=mainOf(d['분류']), b=$('save');
       var out={ID:post?post.ID:'','대분류':m,'작성자':who};
-      ['분류','제목','해시태그','추천지수','추천메모'].concat(FIELDS[m].map(function(f){return f[0];})).forEach(function(k){ out[k]=d[k]||''; });
+      ['구분','분류','제목','해시태그','추천지수','추천메모'].concat(FIELDS[m].map(function(f){return f[0];})).forEach(function(k){ out[k]=d[k]||''; });
       b.disabled=true; b.textContent='저장 중…'; $('err').textContent=''; busy=true;
       var todo=shots.filter(function(u){ return u.slice(0,5)==='data:'; }).length, done=0;
       // 한 장씩 올리고, 중간에 실패하면 이미 올린 사진은 다시 올리지 않습니다.
@@ -544,7 +606,7 @@ function writeView(post,from){
 function parseMemo(text,sub){
   var map={'제목':'제목'}, out={}, cur='', score='';
   FIELDS[mainOf(sub)].forEach(function(f){ map[f[0]]=map[f[1]]=map[label(sub,f)]=f[0]; });
-  map['추천지수']='추천지수';
+  map['추천지수']='추천지수'; map['인근지하철역']=map['지하철역']=map['인근역']; map['메모']='추천메모';
   text.split(/\r?\n/).forEach(function(line){
     var m=line.match(/^\s*([^:：]{1,12}?)\s*[:：]\s*(.*)$/);
     if(m&&map[m[1]]){ cur=map[m[1]]; out[cur]=m[2]; }
@@ -552,6 +614,10 @@ function parseMemo(text,sub){
     else if(cur) out[cur]+='\n'+line;
   });
   Object.keys(out).forEach(function(k){ out[k]=out[k].trim(); });
+  if(out['지역']!==undefined){
+    var all=[].concat.apply([],Object.keys(REGIONS).map(function(k){return REGIONS[k];})), v=out['지역'].replace(/^경기도\s*/,'경기 ');
+    out['지역']=all.find(function(r){return v===r||v.indexOf(r+' ')===0||v===r+'시';})||all.find(function(r){return r==='경기 '+v.replace(/시$/,'');})||'';
+  }
   if(out['추천지수']!==undefined){
     score=out['추천지수']; var n=score.match(/^([1-5])(?:\s*(?:점|\/\s*5))?\s*$/), st=(score.match(/★/g)||[]).length;
     out['추천지수']=n?n[1]:(st>=1&&st<=5?String(st):'');
