@@ -251,7 +251,7 @@ var DEMO = [{
 /* ===== 도구 ===== */
 var GAS = typeof google !== 'undefined' && google.script && google.script.run;
 var LIVE = GAS || API_URL;
-var posts = [], siteUrl = '', route = '', loaded = false;
+var posts = [], siteUrl = '', route = '', loaded = false, writeTo = 'w';
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';}); }
 function enc(s){ return encodeURIComponent(s); }
@@ -338,7 +338,10 @@ function render(){
   if(!loaded) return;
   var parts=route.split('/').map(dec), kind=parts[0];
   var post=(kind==='p'||kind==='w')&&posts.find(function(p){return p.ID===parts[1];});
-  var main=kind==='c'?parts[1]:post?post['대분류']:'', sub=kind==='c'?parts[2]:post?post['분류']:'';
+  var main=kind==='c'?parts[1]:post?post['대분류']:'', sub=kind==='c'?parts[2]:post?post['분류']:kind==='w'?parts[2]||'':'';
+  if(kind==='w'&&!CATS[mainOf(sub)].includes(sub)) sub='';
+  // 보고 있던 카테고리를 글쓰기로 넘깁니다. 예: w//경락
+  writeTo='w'+(sub||CATS[main]?'//'+enc(sub||CATS[main][0]):'');
   var today=seoulDay(Date.now());
   $('book').classList.toggle('home',!route);
   $('demo').innerHTML=LIVE?'':'<div class="demo">미리보기예요. 글을 써볼 수 있지만 저장되지는 않아요.</div>';
@@ -348,11 +351,11 @@ function render(){
     th+=tab('c/'+enc(m),m,main===m&&kind!=='w','big');
     CATS[m].forEach(function(s){ th+=tab('c/'+enc(m)+'/'+enc(s),s,s===sub&&kind!=='w','small'); });
   });
-  $('tabs').innerHTML=th+tab('w','글쓰기',kind==='w','w');
+  $('tabs').innerHTML=th+tab(writeTo,'글쓰기',kind==='w','w');
   sideView();
   if(kind==='c'&&CATS[main]) listView(main,sub);
   else if(kind==='p') post?postView(post):missing();
-  else if(kind==='w') writeView(post||null);
+  else if(kind==='w') writeView(post||null,sub);
   else if(kind==='s') resultView('검색: '+parts[1],posts.filter(function(p){return Object.keys(p).some(function(k){return k!=='ID'&&String(p[k]).toLowerCase().indexOf(parts[1].toLowerCase())>=0;});}),parts[1]);
   else if(kind==='t') resultView('#'+parts[1],posts.filter(function(p){return tagsOf(p).indexOf(parts[1])>=0;}));
   else if(kind==='a') resultView(parts[1]+'님이 쓴 글',posts.filter(function(p){return p['작성자']===parts[1];}));
@@ -382,7 +385,7 @@ function rows(list){
 }
 function searchBox(v){ return '<form class="search" id="search"><input type="search" aria-label="글 검색" placeholder="병원, 시술, 닉네임 검색" value="'+esc(v||'')+'"><button class="btn">검색</button></form>'; }
 function bindSearch(){ $('search').onsubmit=function(e){ e.preventDefault(); var v=this.querySelector('input').value.trim(); if(v) go('s/'+enc(v)); }; }
-function empty(m){ return '<div class="empty">'+m+'<br><button class="btn go" data-go="w">첫 글 쓰기</button></div>'; }
+function empty(m){ return '<div class="empty">'+m+'<br><button class="btn go" data-go="'+writeTo+'">첫 글 쓰기</button></div>'; }
 
 function room(){
   var tag=function(x,y,t){ return '<g class="tag"><rect x="'+x+'" y="'+y+'" width="56" height="26" fill="#fff" stroke="#33363d"/><text x="'+(x+28)+'" y="'+(y+19)+'" text-anchor="middle">'+t+'</text></g>'; };
@@ -425,7 +428,7 @@ function homeView(){
 function tagBtn(t){ return '<button data-go="t/'+enc(t)+'">#'+esc(t)+'</button>'; }
 function listView(m,sub){
   var list=posts.filter(function(p){return p['대분류']===m&&(!sub||p['분류']===sub);});
-  $('main').innerHTML='<div class="bar"><h2>'+m+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="w">글쓰기</button></div><div class="chips">'+
+  $('main').innerHTML='<div class="bar"><h2>'+m+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="'+writeTo+'">글쓰기</button></div><div class="chips">'+
     ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?'':'/'+enc(s))+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div>'+
     (list.length?rows(list):empty('아직 글이 없어요.'))+searchBox();
   bindSearch();
@@ -473,8 +476,9 @@ $('askForm').onsubmit=function(e){
 };
 
 /* ===== 글쓰기 ===== */
-function writeView(post){
+function writeView(post,from){
   var draft=post?null:getDraft(), d=Object.assign({'분류':'피부시술'},post||draft||{});
+  if(!post&&from&&d._from!==from){ d['분류']=from; d._from=from; }
   var shots=post?pics(post):[], busy=false; // 드라이브 링크 또는 아직 안 올린 data: 사진
   function field(f,sub){
     var id='f_'+f[0], v=esc(d[f[0]]||''), ph=esc(f[3]);
@@ -516,7 +520,7 @@ function writeView(post){
       Object.assign(d,got); setDraft(d); draw(); toast('칸을 채웠어요. 확인하고 올려주세요.');
     };
     if(!post) $('write').oninput=function(){ keep(); setDraft(d); };
-    if($('wipe')) $('wipe').onclick=function(){ setDraft(null); writeView(null); };
+    if($('wipe')) $('wipe').onclick=function(){ setDraft(null); writeView(null,from); };
     $('write').onsubmit=function(e){
       e.preventDefault(); keep();
       var who=post?post['작성자']||'':$('nick').value.trim();
