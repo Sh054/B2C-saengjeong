@@ -116,6 +116,17 @@ ul{list-style:none}
 #sugs{padding:8px 0 0}
 #sugs .fresh{border-style:dashed}
 .ask{flex-basis:100%;margin:0;color:#7a4a00}
+.pin{background:var(--pink-wash)}
+.pin:hover{background:#fbdce9}
+.tip{display:block;width:100%;font-size:14px;line-height:1.6;color:var(--soft);background:var(--wash);border-radius:4px;padding:8px 11px;margin:0 0 8px}
+.tip b{color:var(--blue);font-weight:600;margin-right:4px}
+.notice .lead{padding:8px 0 0}
+.notice h3{font:400 15px/1.5 var(--pixel);color:var(--blue);margin:26px 0 8px;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+.notice h4{font-size:15px;color:var(--pink);margin:14px 0 0}
+.notice h4.b{color:var(--blue)}
+.notice dt button{color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:2px 0}
+.dots{padding-left:18px;margin-bottom:12px;list-style:disc}
+.dots li{margin:6px 0}
 .empty{padding:44px 10px;text-align:center;color:var(--soft)}
 .empty .btn{margin-top:12px}
 
@@ -252,6 +263,36 @@ var REGIONS = {
   '경기도': ['수원','성남','의정부','안양','부천','광명','평택','동두천','안산','고양','과천','구리','남양주','오산','시흥','군포','의왕','하남','용인','파주','이천','안성','김포','화성','광주','양주','포천','여주'].map(function(c){return '경기 '+c;}),
   '그 밖의 도시': ['청주','천안','전주','창원','포항','제주'],
   '기타': ['온라인','그 외 지역']
+};
+/* ===== 공지사항. 문구를 바꾸고 싶으면 따옴표 안의 글만 고치면 됩니다. ===== */
+var GUIDE = {
+  '피부시술': '병원, 받은 시술과 용량, 가격, 마취 시간, 얼마나 아팠는지, 붉은기나 붓기가 며칠 갔는지',
+  '얼굴시술': '병원, 시술 부위와 제품 이름, 가격, 붓기·멍이 빠진 날, 자연스러워지기까지 걸린 시간',
+  '마사지': '샵 이름, 코스와 관리 시간, 압 세기, 가격, 받고 나서 시원했던 정도',
+  '경락': '샵 이름, 받은 부위, 가격과 횟수권 여부, 통증, 라인이나 붓기 변화가 얼마나 갔는지',
+  '특가정보': '판매처, 할인가와 원래 가격, 언제까지인지, 링크. 끝난 특가는 제목에 (종료)라고 적어주세요',
+  '꿀템추천': '제품 이름, 구매처와 가격, 얼마나 써봤는지, 좋은 점과 아쉬운 점',
+  '결혼정보': '업체, 견적과 추가금, 계약한 시기, 상담 때 꼭 물어볼 것, 받은 혜택',
+  '육아정보': '몇 개월 때 썼는지, 제품이나 기관 이름, 가격, 아이 반응, 신청 방법이나 기간'
+};
+var NOTICE = {
+  '제목': '투씨생정 사용법과 보석함 안내',
+  '소개': '직접 해보고 알게 된 미용·생활 정보를 같이 쌓는 곳이에요. 짧아도 좋으니 나중에 찾아볼 때 도움이 될 만한 걸 적어주세요.',
+  '보석함': [
+    '아직 안 가봤지만 가보고 싶은 곳, 살까 말까 고민 중인 것을 저장해두는 곳이에요. 직접 해본 이야기는 후기, 해보기 전이면 보석함이에요.',
+    '예: 경락 받으려고 찾아둔 샵, 피부시술 상담 가려는 병원, 사려고 비교 중인 제품',
+    '지역, 인근 지하철역, 가격, 링크를 적어두면 나중에 지역별로 골라볼 수 있어요. 왜 담아뒀는지는 메모에 적어주세요.',
+    '다녀온 뒤에는 글에서 "후기로 바꾸기"를 눌러주세요. 적어둔 내용이 그대로 이어져요.',
+    '보석함도 모두에게 보여요. 나만 볼 내용은 적지 마세요.'
+  ],
+  '글쓰기': [
+    '해시태그는 아래에 뜨는 칩에서 먼저 골라주세요. 같은 태그를 써야 나중에 한 번에 모아볼 수 있어요.',
+    '추천지수는 바로 안 정해도 돼요. 비워두고 경과를 본 뒤 수정해주세요.',
+    '사진은 링크를 아는 사람이면 누구나 볼 수 있어요. 얼굴이나 이름, 연락처는 가리고 올려주세요.',
+    '협찬이나 할인을 받고 쓴 글이면 꼭 적어주세요.',
+    '시술 후기는 개인 경험이라 사람마다 다를 수 있어요. 받기 전에 병원에서 꼭 상담하세요.',
+    '비밀번호가 같아서 다른 사람 글도 수정되니, 내 글만 고쳐주세요.'
+  ]
 };
 var GEM = '보석함', GEM_HIDE = ['소요시간','과정','고통후기'];
 var MASSAGE = {'업체명':'업체','시술내용':'코스','소요시간':'관리시간','과정':'관리과정','고통후기':'압·통증 후기'};
@@ -415,6 +456,7 @@ function render(){
   sideView();
   if(kind==='c'&&CATS[main]) listView(main,sub,gem);
   else if(kind==='j') gemView(sub);
+  else if(kind==='n') noticeView();
   else if(kind==='p') post?postView(post):missing();
   else if(kind==='w') writeView(post||null,sub,gem,!!post&&parts[2]==='후기');
   else if(kind==='s') resultView('검색: '+parts[1],posts.filter(function(p){return Object.keys(p).some(function(k){return k!=='ID'&&String(p[k]).toLowerCase().indexOf(parts[1].toLowerCase())>=0;});}),parts[1]);
@@ -477,6 +519,16 @@ function room(){
     r(346,96,40,22,'#e9c39a')+r(363,96,6,22,'#fff')+r(400,90,14,28,'#fff')+r(400,98,14,8,'#c92a6b')+r(420,100,16,18,'#7cb083')+r(424,90,8,10,'#7cb083')+
     r(346,136,30,26,'#f6bfd6')+r(384,132,50,30,'#e9c39a')+r(406,132,6,30,'#fff')+tag(363,2,'생활')+'</g></svg>';
 }
+function pinned(){ return '<button class="row pin" data-go="n"><strong><span class="pre">공지)</span> '+esc(NOTICE['제목'])+'</strong></button>'; }
+function noticeView(){
+  var list=function(a){ return '<ul class="dots">'+a.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>'; };
+  $('main').innerHTML='<article class="post notice"><div class="bar"><h2>공지사항</h2><button data-go="">홈</button></div><h1><span class="pre">공지)</span> '+esc(NOTICE['제목'])+'</h1><p class="lead">'+esc(NOTICE['소개'])+'</p>'+
+    '<h3>보석함은 이런 곳이에요</h3>'+list(NOTICE['보석함'])+'<button class="btn" data-go="j">보석함 보러 가기</button>'+
+    '<h3>게시판별로 쓰면 좋은 내용</h3>'+Object.keys(CATS).map(function(m){
+      return '<h4 class="'+(m==='생활'?'b':'')+'">'+m+'</h4><dl>'+CATS[m].map(function(c){ return '<div><dt><button data-go="c/'+enc(m)+'/'+enc(c)+'">'+c+'</button></dt><dd>'+esc(GUIDE[c]||'')+'</dd></div>'; }).join('')+'</dl>';
+    }).join('')+'<h3>글 쓸 때 지켜주세요</h3>'+list(NOTICE['글쓰기'])+
+    '<div class="acts"><button class="btn go" data-go="w">글쓰기</button></div></article>';
+}
 function homeView(){
   var grid=Object.keys(CATS).map(function(m){
     return '<div><h3>'+m+'</h3>'+CATS[m].map(function(s){
@@ -484,7 +536,7 @@ function homeView(){
       return '<button data-go="c/'+enc(m)+'/'+enc(s)+'">'+s+' <span>'+l.filter(isNew).length+'/'+l.length+'</span></button>';
     }).join('')+'</div>';
   }).join('');
-  $('main').innerHTML='<section class="sec"><div class="bar"><h2>최근 게시물</h2><span class="meta">새 글/전체</span></div><div class="recent"><div>'+
+  $('main').innerHTML='<section class="sec"><div class="bar"><h2>최근 게시물</h2><span class="meta">새 글/전체</span></div><div class="recent"><div>'+pinned()+
     (posts.length?rows(posts.slice(0,4)):empty('아직 글이 없어요.'))+'</div><div class="grid tree">'+grid+'</div></div></section>'+
     '<section><div class="bar"><h2>미니룸</h2><span class="meta">가구를 누르면 들어가요</span></div>'+room()+searchBox()+'</section>';
   bindSearch();
@@ -527,7 +579,7 @@ function listView(m,sub,gem){
   var box=regionBox(both.filter(function(p){return isGem(p)===gem;})), tb=tagBox(box.list), list=tb.list, tail=gem?'/'+enc(GEM):'';
   var here='c/'+enc(m)+'/'+enc(sub||''), seg=function(g,name){ return '<button data-go="'+here.replace(/\/$/,g?'/':'')+(g?'/'+enc(GEM):'')+'" aria-pressed="'+(g===gem)+'">'+name+' '+both.filter(function(p){return isGem(p)===g;}).length+'</button>'; };
   $('main').innerHTML='<div class="bar"><h2>'+m+(sub?' &gt; '+esc(sub):'')+'</h2><button data-go="'+writeTo+'">글쓰기</button></div><div class="chips">'+
-    ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?(gem?'/':''):'/'+enc(s))+tail+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div><div class="seg">'+seg(false,usual(m))+seg(true,GEM)+'</div>'+box.html+tb.html+
+    ['전체'].concat(CATS[m]).map(function(s){ var all=s==='전체'; return '<button data-go="c/'+enc(m)+(all?(gem?'/':''):'/'+enc(s))+tail+'" aria-pressed="'+(all?!sub:s===sub)+'">'+s+'</button>'; }).join('')+'</div><div class="seg">'+seg(false,usual(m))+seg(true,GEM)+'</div>'+(sub&&GUIDE[sub]?'<button class="tip" data-go="n"><b>'+(gem?'보석함':'이런 걸 써주세요')+'</b> '+esc(gem?'가보고 싶은 곳이나 사고 싶은 것을 담아두세요. 다녀온 뒤 후기로 바꿀 수 있어요.':GUIDE[sub])+'</button>':'')+box.html+tb.html+
     (list.length?rows(list):empty(gem?'아직 담아둔 곳이 없어요.':'아직 글이 없어요.'))+searchBox();
   bindSearch(); bindRegion(); bindTags();
 }
